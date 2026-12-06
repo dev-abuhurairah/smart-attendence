@@ -79,6 +79,7 @@ import com.smartattendance.app.data.local.db.entity.TeacherEntity
 import com.smartattendance.app.ui.components.AnimatedFeedbackBanner
 import com.smartattendance.app.ui.components.AppTopBar
 import com.smartattendance.app.ui.components.CompactSearchBar
+import com.smartattendance.app.ui.theme.AppTheme
 import com.smartattendance.app.ui.theme.BluePrimary
 import com.smartattendance.app.ui.theme.StatusAbsent
 
@@ -751,8 +752,7 @@ fun ManageCatalogScreen(
                                         showProgramDialog = true
                                     },
                                     onToggleArchive = { viewModel.setProgramArchived(p.id, !p.isArchived) },
-                                    onDelete = { pendingDelete = PendingDelete.Program(p.id, p.name) },
-                                    modifier = Modifier.animateItem()
+                                    onDelete = { pendingDelete = PendingDelete.Program(p.id, p.name) }
                                 )
                             }
                         }
@@ -772,8 +772,7 @@ fun ManageCatalogScreen(
                                         showSemesterDialog = true
                                     },
                                     onToggleArchive = { viewModel.setSemesterArchived(sem.id, !sem.isArchived) },
-                                    onDelete = { pendingDelete = PendingDelete.Semester(sem.id, label) },
-                                    modifier = Modifier.animateItem()
+                                    onDelete = { pendingDelete = PendingDelete.Semester(sem.id, label) }
                                 )
                             }
                         }
@@ -794,8 +793,7 @@ fun ManageCatalogScreen(
                                         showStudentDialog = true
                                     },
                                     onToggleArchive = { viewModel.setStudentArchived(st.id, !st.isArchived) },
-                                    onDelete = { pendingDelete = PendingDelete.Student(st.id, "${st.rollNumber} ${st.name}") },
-                                    modifier = Modifier.animateItem()
+                                    onDelete = { pendingDelete = PendingDelete.Student(st.id, "${st.rollNumber} ${st.name}") }
                                 )
                             }
                         }
@@ -815,8 +813,7 @@ fun ManageCatalogScreen(
                                         showTeacherDialog = true
                                     },
                                     onToggleArchive = { viewModel.setTeacherArchived(t.id, !t.isArchived) },
-                                    onDelete = { pendingDelete = PendingDelete.Teacher(t.id, t.name) },
-                                    modifier = Modifier.animateItem()
+                                    onDelete = { pendingDelete = PendingDelete.Teacher(t.id, t.name) }
                                 )
                             }
                         }
@@ -839,8 +836,7 @@ fun ManageCatalogScreen(
                                         showSubjectDialog = true
                                     },
                                     onToggleArchive = { viewModel.setSubjectArchived(sub.id, !sub.isArchived) },
-                                    onDelete = { pendingDelete = PendingDelete.Subject(sub.id, title) },
-                                    modifier = Modifier.animateItem()
+                                    onDelete = { pendingDelete = PendingDelete.Subject(sub.id, title) }
                                 )
                             }
                         }
@@ -865,7 +861,7 @@ private fun CatalogItemCard(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+        border = BorderStroke(1.dp, AppTheme.colors.borderSubtle)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),

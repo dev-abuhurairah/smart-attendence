@@ -9,19 +9,31 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartattendance.app.data.local.prefs.AppSettings
 import com.smartattendance.app.data.local.prefs.SettingsDataStore
+import com.smartattendance.app.domain.model.ThemeMode
 import com.smartattendance.app.ui.navigation.SmartAttendanceNavGraph
 import com.smartattendance.app.ui.screens.applock.AppLockScreen
 import com.smartattendance.app.ui.theme.SmartAttendanceTheme
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import javax.inject.Inject
+
+@Immutable
+private data class RootUiShell(
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val shouldCheckLock: Boolean = false,
+    val lockSettings: AppSettings? = null
+)
 
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
@@ -33,24 +45,36 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            val settings by settingsDataStore.settingsFlow.collectAsStateWithLifecycle(
-                initialValue = AppSettings()
-            )
             var unlocked by rememberSaveable { mutableStateOf(false) }
 
-            SmartAttendanceTheme(themeMode = settings.themeMode) {
-                val locked = settings.appLockEnabled && !unlocked && settings.pinHash.isNotEmpty()
+            val rootFlow = remember(settingsDataStore) {
+                settingsDataStore.settingsFlow
+                    .map { s ->
+                        val needLock = s.appLockEnabled && s.pinHash.isNotEmpty()
+                        RootUiShell(
+                            themeMode = s.themeMode,
+                            shouldCheckLock = needLock,
+                            lockSettings = if (needLock) s else null
+                        )
+                    }
+                    .distinctUntilChanged()
+            }
+            val shell by rootFlow.collectAsStateWithLifecycle(initialValue = RootUiShell())
+
+            SmartAttendanceTheme(themeMode = shell.themeMode) {
+                val locked = shell.shouldCheckLock && !unlocked && shell.lockSettings != null
                 AnimatedContent(
                     targetState = locked,
                     transitionSpec = {
-                        (fadeIn(tween(260)) + scaleIn(initialScale = 0.97f, animationSpec = tween(260)))
-                            .togetherWith(fadeOut(tween(200)))
+                        (fadeIn(tween(200)) + scaleIn(initialScale = 0.98f, animationSpec = tween(200)))
+                            .togetherWith(fadeOut(tween(150)))
                     },
                     label = "appLockTransition"
                 ) { isLocked ->
-                    if (isLocked) {
+                    val lockSettings = shell.lockSettings
+                    if (isLocked && lockSettings != null) {
                         AppLockScreen(
-                            settings = settings,
+                            settings = lockSettings,
                             settingsDataStore = settingsDataStore,
                             onUnlocked = { unlocked = true }
                         )

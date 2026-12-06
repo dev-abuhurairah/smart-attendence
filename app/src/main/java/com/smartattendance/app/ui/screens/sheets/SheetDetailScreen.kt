@@ -1,9 +1,8 @@
 package com.smartattendance.app.ui.screens.sheets
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,6 +53,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -66,9 +66,9 @@ import com.smartattendance.app.domain.model.AttendanceStatus
 import com.smartattendance.app.ui.components.AnimatedFeedbackBanner
 import com.smartattendance.app.ui.components.AppTopBar
 import com.smartattendance.app.ui.components.CompactSearchBar
-import com.smartattendance.app.ui.components.pressScale
 import com.smartattendance.app.ui.screens.export.ExportOptionsDialog
-import com.smartattendance.app.ui.theme.BlueLight
+import com.smartattendance.app.ui.theme.AppSemanticColors
+import com.smartattendance.app.ui.theme.AppTheme
 import com.smartattendance.app.ui.theme.BluePrimary
 import com.smartattendance.app.ui.theme.StatusAbsent
 import com.smartattendance.app.ui.theme.StatusAbsentBg
@@ -88,6 +88,7 @@ fun SheetDetailScreen(
     viewModel: SheetDetailViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val colors = AppTheme.colors
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showExportInfo by remember { mutableStateOf(false) }
     var showEditMetaDialog by remember { mutableStateOf(false) }
@@ -232,17 +233,17 @@ fun SheetDetailScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(st.rollNumber, style = MaterialTheme.typography.labelMedium, color = BluePrimary, fontWeight = FontWeight.Bold)
+                                        Text(st.rollNumber, style = MaterialTheme.typography.labelMedium, color = colors.primaryText, fontWeight = FontWeight.Bold)
                                         Text(st.name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        InlinePill("P", false, StatusPresent, StatusPresentBg) {
+                                        InlinePill("P", false, colors.present, colors.presentBg) {
                                             viewModel.updateRecordStatus(st.id, AttendanceStatus.PRESENT)
                                         }
-                                        InlinePill("A", false, StatusAbsent, StatusAbsentBg) {
+                                        InlinePill("A", false, colors.absent, colors.absentBg) {
                                             viewModel.updateRecordStatus(st.id, AttendanceStatus.ABSENT)
                                         }
-                                        InlinePill("L", false, StatusLeave, StatusLeaveBg) {
+                                        InlinePill("L", false, colors.leave, colors.leaveBg) {
                                             viewModel.updateRecordStatus(st.id, AttendanceStatus.LEAVE)
                                         }
                                     }
@@ -304,8 +305,8 @@ fun SheetDetailScreen(
         }
 
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            Surface(color = BlueLight, modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Surface(color = colors.primaryTint, modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                     val sec = if (summary.section.isBlank()) "" else " (${summary.section})"
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -315,7 +316,7 @@ fun SheetDetailScreen(
                         Text(
                             text = "${summary.subjectName} — L#${summary.lectureNumber}",
                             style = MaterialTheme.typography.titleSmall,
-                            color = BluePrimary,
+                            color = colors.primaryText,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.weight(1f)
                         )
@@ -323,7 +324,7 @@ fun SheetDetailScreen(
                             text = "P:${summary.presentCount} A:${summary.absentCount} L:${summary.leaveCount}",
                             style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                             fontWeight = FontWeight.Bold,
-                            color = BluePrimary
+                            color = colors.primaryText
                         )
                     }
                     Text(
@@ -339,7 +340,7 @@ fun SheetDetailScreen(
                         Text(
                             "Topic: ${summary.topic}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = BluePrimary,
+                            color = colors.primaryText,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -374,56 +375,75 @@ fun SheetDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 items(state.records, key = { it.studentId }, contentType = { "sheet_detail_row" }) { rec ->
-                    Surface(
-                        modifier = Modifier
-                            .animateItem()
-                            .fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = rec.rollNumber,
-                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                                    fontWeight = FontWeight.Bold,
-                                    color = BluePrimary
-                                )
-                                Text(
-                                    text = rec.studentName + if (rec.isArchived) " (Archived)" else "",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                InlinePill(
-                                    label = "P",
-                                    selected = rec.status == AttendanceStatus.PRESENT,
-                                    fg = StatusPresent,
-                                    bg = StatusPresentBg
-                                ) { viewModel.updateRecordStatus(rec.studentId, AttendanceStatus.PRESENT) }
-                                InlinePill(
-                                    label = "A",
-                                    selected = rec.status == AttendanceStatus.ABSENT,
-                                    fg = StatusAbsent,
-                                    bg = StatusAbsentBg
-                                ) { viewModel.updateRecordStatus(rec.studentId, AttendanceStatus.ABSENT) }
-                                InlinePill(
-                                    label = "L",
-                                    selected = rec.status == AttendanceStatus.LEAVE,
-                                    fg = StatusLeave,
-                                    bg = StatusLeaveBg
-                                ) { viewModel.updateRecordStatus(rec.studentId, AttendanceStatus.LEAVE) }
-                            }
-                        }
-                    }
+                    SheetRecordRow(
+                        studentId = rec.studentId,
+                        rollNumber = rec.rollNumber,
+                        studentName = rec.studentName,
+                        isArchived = rec.isArchived,
+                        status = rec.status,
+                        colors = colors,
+                        onUpdateStatus = viewModel::updateRecordStatus
+                    )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetRecordRow(
+    studentId: Long,
+    rollNumber: String,
+    studentName: String,
+    isArchived: Boolean,
+    status: AttendanceStatus,
+    colors: AppSemanticColors,
+    onUpdateStatus: (Long, AttendanceStatus) -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, colors.borderSubtle)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = rollNumber,
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.Bold,
+                    color = colors.primaryText
+                )
+                Text(
+                    text = if (isArchived) "$studentName (Archived)" else studentName,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(modifier = Modifier.width(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                InlinePill(
+                    label = "P",
+                    selected = status == AttendanceStatus.PRESENT,
+                    fg = colors.present,
+                    bg = colors.presentBg
+                ) { onUpdateStatus(studentId, AttendanceStatus.PRESENT) }
+                InlinePill(
+                    label = "A",
+                    selected = status == AttendanceStatus.ABSENT,
+                    fg = colors.absent,
+                    bg = colors.absentBg
+                ) { onUpdateStatus(studentId, AttendanceStatus.ABSENT) }
+                InlinePill(
+                    label = "L",
+                    selected = status == AttendanceStatus.LEAVE,
+                    fg = colors.leave,
+                    bg = colors.leaveBg
+                ) { onUpdateStatus(studentId, AttendanceStatus.LEAVE) }
             }
         }
     }
@@ -437,34 +457,20 @@ private fun InlinePill(
     bg: Color,
     onClick: () -> Unit
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val fillColor by animateColorAsState(
-        targetValue = if (selected) fg else bg.copy(alpha = 0.5f),
-        animationSpec = tween(140),
-        label = "pillFill"
-    )
-    val textColor by animateColorAsState(
-        targetValue = if (selected) Color.White else fg,
-        animationSpec = tween(140),
-        label = "pillText"
-    )
-    Surface(
-        onClick = onClick,
-        interactionSource = interaction,
+    val shape = RoundedCornerShape(8.dp)
+    Box(
         modifier = Modifier
-            .pressScale(interaction, 0.90f)
-            .size(width = 34.dp, height = 30.dp),
-        shape = RoundedCornerShape(8.dp),
-        color = fillColor,
-        border = BorderStroke(1.dp, if (selected) fg else fg.copy(alpha = 0.35f))
+            .size(width = 34.dp, height = 30.dp)
+            .clip(shape)
+            .background(if (selected) fg else bg)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = textColor
-            )
-        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = if (selected) Color.White else fg
+        )
     }
 }

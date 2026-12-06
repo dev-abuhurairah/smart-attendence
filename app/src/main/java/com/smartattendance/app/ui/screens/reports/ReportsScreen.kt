@@ -3,14 +3,16 @@ package com.smartattendance.app.ui.screens.reports
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FileOpen
+import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Share
@@ -81,7 +84,7 @@ import com.smartattendance.app.export.ExportFormat
 import com.smartattendance.app.ui.components.AnimatedFeedbackBanner
 import com.smartattendance.app.ui.components.AppTopBar
 import com.smartattendance.app.ui.components.CompactSearchBar
-import com.smartattendance.app.ui.components.pressScale
+import com.smartattendance.app.ui.theme.AppTheme
 import com.smartattendance.app.ui.theme.BlueLight
 import com.smartattendance.app.ui.theme.BluePrimary
 import com.smartattendance.app.ui.theme.StatusAbsent
@@ -257,9 +260,16 @@ private fun AnalyticsTab(
     onStudentClick: (Long) -> Unit
 ) {
     val summary = state.summary
+    val colors = AppTheme.colors
     var pickingDaily by remember { mutableStateOf(false) }
     var pickingStart by remember { mutableStateOf(false) }
     var pickingEnd by remember { mutableStateOf(false) }
+    var showScopeFilters by rememberSaveable { mutableStateOf(false) }
+    val activeFilterCount = listOf(
+        state.query.programName,
+        state.query.semesterLabel,
+        state.query.subjectName
+    ).count { it != null }
 
     if (pickingDaily || pickingStart || pickingEnd) {
         val pickerState = rememberDatePickerState()
@@ -354,7 +364,7 @@ private fun AnalyticsTab(
         item(contentType = "search_row") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 CompactSearchBar(
@@ -363,108 +373,127 @@ private fun AnalyticsTab(
                     placeholder = "Search name, roll, subject",
                     modifier = Modifier.weight(1f)
                 )
+                if (summary != null && summary.availablePrograms.isNotEmpty()) {
+                    FilterChip(
+                        selected = showScopeFilters || activeFilterCount > 0,
+                        onClick = { showScopeFilters = !showScopeFilters },
+                        leadingIcon = {
+                            Icon(Icons.Outlined.FilterList, contentDescription = null, modifier = Modifier.size(15.dp))
+                        },
+                        label = {
+                            Text(
+                                if (activeFilterCount > 0) "Filter ($activeFilterCount)" else "Filter",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    )
+                }
                 FilterChip(
                     selected = state.query.lowAttendanceOnly,
                     onClick = { onQueryChange { it.copy(lowAttendanceOnly = !it.lowAttendanceOnly) } },
-                    label = { Text("Low Only", style = MaterialTheme.typography.labelSmall) }
+                    label = { Text("Low", style = MaterialTheme.typography.labelSmall) }
                 )
             }
         }
 
         if (summary != null) {
-            if (summary.availablePrograms.isNotEmpty()) {
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        FilterChip(
-                            selected = state.query.programName == null,
-                            onClick = { onQueryChange { it.copy(programName = null, semesterLabel = null, subjectName = null) } },
-                            label = { Text("All Programs", style = MaterialTheme.typography.labelSmall) }
-                        )
-                        summary.availablePrograms.forEach { prog ->
-                            FilterChip(
-                                selected = state.query.programName == prog,
-                                onClick = {
-                                    onQueryChange {
-                                        val next = if (it.programName == prog) null else prog
-                                        it.copy(programName = next, semesterLabel = null, subjectName = null)
-                                    }
-                                },
-                                label = { Text(prog, style = MaterialTheme.typography.labelSmall) }
-                            )
+            item(contentType = "scope_filters") {
+                AnimatedVisibility(
+                    visible = showScopeFilters,
+                    enter = expandVertically(tween(180)) + fadeIn(tween(180)),
+                    exit = shrinkVertically(tween(150)) + fadeOut(tween(120))
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (summary.availablePrograms.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                FilterChip(
+                                    selected = state.query.programName == null,
+                                    onClick = { onQueryChange { it.copy(programName = null, semesterLabel = null, subjectName = null) } },
+                                    label = { Text("All Programs", style = MaterialTheme.typography.labelSmall) }
+                                )
+                                summary.availablePrograms.forEach { prog ->
+                                    FilterChip(
+                                        selected = state.query.programName == prog,
+                                        onClick = {
+                                            onQueryChange {
+                                                val next = if (it.programName == prog) null else prog
+                                                it.copy(programName = next, semesterLabel = null, subjectName = null)
+                                            }
+                                        },
+                                        label = { Text(prog, style = MaterialTheme.typography.labelSmall) }
+                                    )
+                                }
+                            }
                         }
-                    }
-                }
-            }
 
-            if (summary.availableSemesters.size > 1) {
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        FilterChip(
-                            selected = state.query.semesterLabel == null,
-                            onClick = { onQueryChange { it.copy(semesterLabel = null, subjectName = null) } },
-                            label = { Text("All Semesters", style = MaterialTheme.typography.labelSmall) }
-                        )
-                        summary.availableSemesters.forEach { sem ->
-                            FilterChip(
-                                selected = state.query.semesterLabel == sem,
-                                onClick = {
-                                    onQueryChange {
-                                        val next = if (it.semesterLabel == sem) null else sem
-                                        it.copy(semesterLabel = next, subjectName = null)
-                                    }
-                                },
-                                label = { Text(sem, style = MaterialTheme.typography.labelSmall) }
-                            )
+                        if (summary.availableSemesters.size > 1) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                FilterChip(
+                                    selected = state.query.semesterLabel == null,
+                                    onClick = { onQueryChange { it.copy(semesterLabel = null, subjectName = null) } },
+                                    label = { Text("All Semesters", style = MaterialTheme.typography.labelSmall) }
+                                )
+                                summary.availableSemesters.forEach { sem ->
+                                    FilterChip(
+                                        selected = state.query.semesterLabel == sem,
+                                        onClick = {
+                                            onQueryChange {
+                                                val next = if (it.semesterLabel == sem) null else sem
+                                                it.copy(semesterLabel = next, subjectName = null)
+                                            }
+                                        },
+                                        label = { Text(sem, style = MaterialTheme.typography.labelSmall) }
+                                    )
+                                }
+                            }
                         }
-                    }
-                }
-            }
 
-            if (summary.availableSubjects.size > 1) {
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        FilterChip(
-                            selected = state.query.subjectName == null,
-                            onClick = { onQueryChange { it.copy(subjectName = null) } },
-                            label = { Text("All Subjects", style = MaterialTheme.typography.labelSmall) }
-                        )
-                        summary.availableSubjects.forEach { sub ->
-                            FilterChip(
-                                selected = state.query.subjectName == sub,
-                                onClick = {
-                                    onQueryChange {
-                                        it.copy(subjectName = if (it.subjectName == sub) null else sub)
-                                    }
-                                },
-                                label = { Text(sub, style = MaterialTheme.typography.labelSmall) }
-                            )
+                        if (summary.availableSubjects.size > 1) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                FilterChip(
+                                    selected = state.query.subjectName == null,
+                                    onClick = { onQueryChange { it.copy(subjectName = null) } },
+                                    label = { Text("All Subjects", style = MaterialTheme.typography.labelSmall) }
+                                )
+                                summary.availableSubjects.forEach { sub ->
+                                    FilterChip(
+                                        selected = state.query.subjectName == sub,
+                                        onClick = {
+                                            onQueryChange {
+                                                it.copy(subjectName = if (it.subjectName == sub) null else sub)
+                                            }
+                                        },
+                                        label = { Text(sub, style = MaterialTheme.typography.labelSmall) }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
 
             item {
-                Surface(color = BlueLight, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                Surface(color = colors.primaryTint, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "P=${summary.totalPresent}  A=${summary.totalAbsent}  L=${summary.totalLeave}  •  ${summary.overallPercentageLabel}",
-                                style = MaterialTheme.typography.labelLarge,
+                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                                 fontWeight = FontWeight.Bold,
-                                color = BluePrimary
+                                color = colors.primaryText
                             )
                             Text(
                                 text = "${summary.activeRuleLabel} • Low < ${summary.threshold}%",
@@ -491,7 +520,7 @@ private fun AnalyticsTab(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                        border = BorderStroke(1.dp, colors.borderSubtle)
                     ) {
                         Column(modifier = Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("No Saved Attendance", style = MaterialTheme.typography.titleMedium)
@@ -510,25 +539,21 @@ private fun AnalyticsTab(
                     key = { "${it.primaryLabel}_${it.secondaryLabel}_${it.studentId ?: 0L}" },
                     contentType = { "report_row" }
                 ) { row ->
-                    val interaction = remember { MutableInteractionSource() }
                     val clickableModifier = if (row.studentId != null) {
-                        Modifier
-                            .pressScale(interaction, 0.975f)
-                            .clickable(interactionSource = interaction, indication = null) { onStudentClick(row.studentId) }
+                        Modifier.clickable { onStudentClick(row.studentId) }
                     } else {
                         Modifier
                     }
                     Surface(
                         modifier = Modifier
-                            .animateItem()
                             .fillMaxWidth()
                             .then(clickableModifier),
                         shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(
                             1.dp,
-                            if (row.isLowAttendance) StatusAbsent.copy(alpha = 0.7f)
-                            else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                            if (row.isLowAttendance) colors.absent.copy(alpha = 0.65f)
+                            else colors.borderSubtle
                         )
                     ) {
                         Row(
@@ -553,12 +578,12 @@ private fun AnalyticsTab(
                             }
                             Spacer(modifier = Modifier.width(8.dp))
                             Surface(
-                                color = if (row.isLowAttendance) StatusAbsentBg else StatusPresentBg,
+                                color = if (row.isLowAttendance) colors.absentBg else colors.presentBg,
                                 shape = RoundedCornerShape(8.dp)
                             ) {
                                 Text(
                                     text = row.percentageLabel,
-                                    color = if (row.isLowAttendance) StatusAbsent else StatusPresent,
+                                    color = if (row.isLowAttendance) colors.absent else colors.present,
                                     style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -709,12 +734,10 @@ private fun ExportHistoryTab(
         items(items, key = { it.entity.id }, contentType = { "export_history_row" }) { item ->
             val e = item.entity
             Surface(
-                modifier = Modifier
-                    .animateItem()
-                    .fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                border = BorderStroke(1.dp, AppTheme.colors.borderSubtle)
             ) {
                 Column(modifier = Modifier.padding(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

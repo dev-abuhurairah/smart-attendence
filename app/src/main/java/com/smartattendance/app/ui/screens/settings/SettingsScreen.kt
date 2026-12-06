@@ -56,6 +56,7 @@ import com.smartattendance.app.domain.model.LeaveRule
 import com.smartattendance.app.domain.model.ThemeMode
 import com.smartattendance.app.ui.components.AnimatedFeedbackBanner
 import com.smartattendance.app.ui.components.AppTopBar
+import com.smartattendance.app.ui.theme.AppTheme
 import com.smartattendance.app.ui.theme.BluePrimary
 import com.smartattendance.app.ui.theme.StatusAbsent
 
@@ -68,6 +69,7 @@ fun SettingsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val settings = state.settings
+    val colors = AppTheme.colors
 
     var instituteInput by remember(settings.instituteName) { mutableStateOf(settings.instituteName) }
     var thresholdInput by remember(settings.attendanceThreshold) { mutableStateOf(settings.attendanceThreshold.toString()) }
@@ -184,8 +186,8 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             AnimatedFeedbackBanner(
                 message = state.errorMessage,
@@ -202,14 +204,14 @@ fun SettingsScreen(
             }
 
             // Institute Profile
+            SettingsSectionLabel("INSTITUTE")
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                border = BorderStroke(1.dp, colors.borderSubtle)
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Institute Profile", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = instituteInput,
@@ -246,14 +248,15 @@ fun SettingsScreen(
             }
 
             // Appearance & Attendance Rules
+            SettingsSectionLabel("APPEARANCE & RULES")
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                border = BorderStroke(1.dp, colors.borderSubtle)
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Appearance & Attendance Rules", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Theme", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         ThemeMode.entries.forEach { mode ->
                             FilterChip(
@@ -263,6 +266,7 @@ fun SettingsScreen(
                             )
                         }
                     }
+                    HorizontalDivider(thickness = 0.5.dp, color = colors.borderSubtle)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = thresholdInput,
@@ -277,7 +281,8 @@ fun SettingsScreen(
                             modifier = Modifier.height(42.dp)
                         ) { Text("Set") }
                     }
-                    Text("Leave Formula", style = MaterialTheme.typography.labelMedium)
+                    HorizontalDivider(thickness = 0.5.dp, color = colors.borderSubtle)
+                    Text("Leave Formula", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(
                             selected = settings.leaveRule == LeaveRule.INCLUDE_LEAVE,
@@ -290,6 +295,7 @@ fun SettingsScreen(
                             label = { Text("P / (P+A)", style = MaterialTheme.typography.labelSmall) }
                         )
                     }
+                    HorizontalDivider(thickness = 0.5.dp, color = colors.borderSubtle)
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Auto-Suggest Next Lecture #", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
@@ -304,14 +310,14 @@ fun SettingsScreen(
             }
 
             // App Lock
+            SettingsSectionLabel("SECURITY")
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                border = BorderStroke(1.dp, colors.borderSubtle)
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("App Lock", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("PIN Lock", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
@@ -342,30 +348,33 @@ fun SettingsScreen(
                         enter = expandVertically(tween(180)) + fadeIn(tween(180)),
                         exit = shrinkVertically(tween(150)) + fadeOut(tween(150))
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                            Text("Fingerprint Unlock", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                            Switch(
-                                checked = settings.biometricEnabled,
-                                onCheckedChange = { viewModel.setBiometricEnabled(it) }
-                            )
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            HorizontalDivider(thickness = 0.5.dp, color = colors.borderSubtle)
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                Text("Fingerprint Unlock", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                Switch(
+                                    checked = settings.biometricEnabled,
+                                    onCheckedChange = { viewModel.setBiometricEnabled(it) }
+                                )
+                            }
                         }
                     }
                 }
             }
 
             // Backup & Restore + Data Tools
+            SettingsSectionLabel("DATA & BACKUPS")
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                border = BorderStroke(1.dp, colors.borderSubtle)
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Data, Backups & Semesters", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     val lastBackup = if (settings.lastBackupTimestamp == 0L) "Never" else DateUtils.formatDateTime(settings.lastBackupTimestamp)
                     Text("Last Backup: $lastBackup", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-                    Text("Backup Reminder", style = MaterialTheme.typography.labelMedium)
+                    Text("Backup Reminder", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(7 to "7d", 14 to "14d", 30 to "30d", 0 to "Off").forEach { (days, lbl) ->
                             FilterChip(
@@ -387,7 +396,7 @@ fun SettingsScreen(
                             modifier = Modifier.weight(1f).height(40.dp)
                         ) { Text("Restore", style = MaterialTheme.typography.labelMedium) }
                     }
-                    HorizontalDivider()
+                    HorizontalDivider(thickness = 0.5.dp, color = colors.borderSubtle)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         OutlinedButton(
                             onClick = onOpenManageCatalog,
@@ -404,4 +413,15 @@ fun SettingsScreen(
             }
         }
     }
+}
+
+@Composable
+private fun SettingsSectionLabel(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+    )
 }

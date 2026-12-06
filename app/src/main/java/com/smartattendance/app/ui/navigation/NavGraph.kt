@@ -75,35 +75,35 @@ fun SmartAttendanceNavGraph(
         navController = navController,
         startDestination = Routes.HOME,
         enterTransition = {
-            fadeIn(tween(220, easing = FastOutSlowInEasing)) +
+            fadeIn(tween(180, easing = FastOutSlowInEasing)) +
                 slideIntoContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                    animationSpec = tween(260, easing = FastOutSlowInEasing),
-                    initialOffset = { it / 6 }
+                    animationSpec = tween(210, easing = FastOutSlowInEasing),
+                    initialOffset = { it / 8 }
                 )
         },
         exitTransition = {
-            fadeOut(tween(180)) +
+            fadeOut(tween(140)) +
                 slideOutOfContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                    animationSpec = tween(240, easing = FastOutSlowInEasing),
-                    targetOffset = { it / 8 }
+                    animationSpec = tween(190, easing = FastOutSlowInEasing),
+                    targetOffset = { it / 10 }
                 )
         },
         popEnterTransition = {
-            fadeIn(tween(220, easing = FastOutSlowInEasing)) +
+            fadeIn(tween(180, easing = FastOutSlowInEasing)) +
                 slideIntoContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.End,
-                    animationSpec = tween(260, easing = FastOutSlowInEasing),
-                    initialOffset = { it / 6 }
+                    animationSpec = tween(210, easing = FastOutSlowInEasing),
+                    initialOffset = { it / 8 }
                 )
         },
         popExitTransition = {
-            fadeOut(tween(180)) +
+            fadeOut(tween(140)) +
                 slideOutOfContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.End,
-                    animationSpec = tween(240, easing = FastOutSlowInEasing),
-                    targetOffset = { it / 8 }
+                    animationSpec = tween(190, easing = FastOutSlowInEasing),
+                    targetOffset = { it / 10 }
                 )
         }
     ) {

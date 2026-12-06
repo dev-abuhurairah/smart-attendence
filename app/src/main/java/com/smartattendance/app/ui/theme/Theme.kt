@@ -5,8 +5,64 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.smartattendance.app.domain.model.ThemeMode
+
+@Immutable
+data class AppSemanticColors(
+    val isDark: Boolean,
+    val primaryTint: Color,
+    val primaryText: Color,
+    val mutedSurface: Color,
+    val borderSubtle: Color,
+    val present: Color,
+    val presentBg: Color,
+    val absent: Color,
+    val absentBg: Color,
+    val leave: Color,
+    val leaveBg: Color
+)
+
+private val LightSemanticColors = AppSemanticColors(
+    isDark = false,
+    primaryTint = BlueLight,
+    primaryText = BluePrimary,
+    mutedSurface = MutedSurfaceLight,
+    borderSubtle = BorderLight,
+    present = StatusPresent,
+    presentBg = StatusPresentBg,
+    absent = StatusAbsent,
+    absentBg = StatusAbsentBg,
+    leave = StatusLeave,
+    leaveBg = StatusLeaveBg
+)
+
+private val DarkSemanticColors = AppSemanticColors(
+    isDark = true,
+    primaryTint = Color(0xFF172554),
+    primaryText = Color(0xFF60A5FA),
+    mutedSurface = DarkBlueCard,
+    borderSubtle = Color(0xFF283548),
+    present = StatusPresentDark,
+    presentBg = StatusPresentBgDark,
+    absent = StatusAbsentDark,
+    absentBg = StatusAbsentBgDark,
+    leave = StatusLeaveDark,
+    leaveBg = StatusLeaveBgDark
+)
+
+val LocalAppColors = staticCompositionLocalOf { LightSemanticColors }
+
+object AppTheme {
+    val colors: AppSemanticColors
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalAppColors.current
+}
 
 private val LightColorScheme = lightColorScheme(
     primary = BluePrimary,
@@ -21,19 +77,20 @@ private val LightColorScheme = lightColorScheme(
     onBackground = TextPrimaryLight,
     surface = CardWhite,
     onSurface = TextPrimaryLight,
-    surfaceVariant = BlueLight,
+    surfaceVariant = MutedSurfaceLight,
     onSurfaceVariant = TextSecondaryLight,
     outline = BorderLight,
+    outlineVariant = BorderLight,
     error = StatusAbsent,
     onError = Color.White
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Color(0xFF5FA3FF),
-    onPrimary = Color(0xFF041C3D),
-    primaryContainer = BlueDark,
-    onPrimaryContainer = Color(0xFFD6E6FF),
-    secondary = Color(0xFF88BDFF),
+    primary = Color(0xFF3B82F6),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFF172554),
+    onPrimaryContainer = Color(0xFFDBEAFE),
+    secondary = Color(0xFF60A5FA),
     onSecondary = Color(0xFF041C3D),
     secondaryContainer = DarkBlueCard,
     onSecondaryContainer = TextPrimaryDark,
@@ -44,8 +101,9 @@ private val DarkColorScheme = darkColorScheme(
     surfaceVariant = DarkBlueCard,
     onSurfaceVariant = TextSecondaryDark,
     outline = DarkBlueBorder,
-    error = Color(0xFFFF8A80),
-    onError = Color(0xFF490000)
+    outlineVariant = Color(0xFF283548),
+    error = StatusAbsentDark,
+    onError = Color(0xFF450A0A)
 )
 
 @Composable
@@ -58,10 +116,13 @@ fun SmartAttendanceTheme(
         ThemeMode.DARK -> true
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
+    val semanticColors = if (darkTheme) DarkSemanticColors else LightSemanticColors
 
-    MaterialTheme(
-        colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
-        typography = SmartAttendanceTypography,
-        content = content
-    )
+    CompositionLocalProvider(LocalAppColors provides semanticColors) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
+            typography = SmartAttendanceTypography,
+            content = content
+        )
+    }
 }

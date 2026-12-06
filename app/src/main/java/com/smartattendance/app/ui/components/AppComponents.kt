@@ -51,11 +51,11 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -65,43 +65,36 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.smartattendance.app.ui.theme.AppTheme
 import com.smartattendance.app.ui.theme.BluePrimary
-import com.smartattendance.app.ui.theme.StatusAbsent
-import com.smartattendance.app.ui.theme.StatusAbsentBg
-import com.smartattendance.app.ui.theme.StatusPresent
-import com.smartattendance.app.ui.theme.StatusPresentBg
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * GPU-accelerated spring scale micro-interaction on press.
+ * Zero-subcomposition spring scale state for tactile buttons/cards.
+ * Pair with `Modifier.graphicsLayer { val s = scaleState.value; scaleX = s; scaleY = s }`.
  */
-fun Modifier.pressScale(
+@Composable
+fun rememberPressScale(
     interactionSource: MutableInteractionSource,
     pressedScale: Float = 0.965f
-): Modifier = composed {
+): State<Float> {
     val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
+    return animateFloatAsState(
         targetValue = if (isPressed) pressedScale else 1f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
+            dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMedium
         ),
         label = "pressScale"
     )
-    this.graphicsLayer {
-        scaleX = scale
-        scaleY = scale
-    }
 }
 
 /**
- * Lightweight GPU-only staggered entrance animation (alpha + vertical translation).
+ * Instant GPU-only entrance motion without artificial delays.
  */
 @Composable
 fun AnimatedEntrance(
-    delayMillis: Int = 0,
-    offsetY: Float = 24f,
+    offsetY: Float = 16f,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
@@ -109,12 +102,11 @@ fun AnimatedEntrance(
     val translation = remember { Animatable(offsetY) }
 
     LaunchedEffect(Unit) {
-        if (delayMillis > 0) delay(delayMillis.toLong())
         launch {
-            alpha.animateTo(1f, animationSpec = tween(260, easing = FastOutSlowInEasing))
+            alpha.animateTo(1f, animationSpec = tween(180, easing = FastOutSlowInEasing))
         }
         launch {
-            translation.animateTo(0f, animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow))
+            translation.animateTo(0f, animationSpec = tween(200, easing = FastOutSlowInEasing))
         }
     }
 
@@ -142,11 +134,11 @@ fun AnimatedCounter(
         targetState = count,
         transitionSpec = {
             if (targetState > initialState) {
-                (slideInVertically(tween(180)) { -it / 2 } + fadeIn(tween(180)))
-                    .togetherWith(slideOutVertically(tween(180)) { it / 2 } + fadeOut(tween(150)))
+                (slideInVertically(tween(150)) { -it / 2 } + fadeIn(tween(150)))
+                    .togetherWith(slideOutVertically(tween(150)) { it / 2 } + fadeOut(tween(120)))
             } else {
-                (slideInVertically(tween(180)) { it / 2 } + fadeIn(tween(180)))
-                    .togetherWith(slideOutVertically(tween(180)) { -it / 2 } + fadeOut(tween(150)))
+                (slideInVertically(tween(150)) { it / 2 } + fadeIn(tween(150)))
+                    .togetherWith(slideOutVertically(tween(150)) { -it / 2 } + fadeOut(tween(120)))
             }
         },
         label = "animatedCounter",
@@ -163,7 +155,7 @@ fun AnimatedCounter(
 }
 
 /**
- * Unified compact TopAppBar with clean typography.
+ * Unified crisp TopAppBar with theme-aware dark/light styling.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -173,6 +165,8 @@ fun AppTopBar(
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
+    val isDark = AppTheme.colors.isDark
+    val container = if (isDark) Color(0xFF0F172A) else BluePrimary
     TopAppBar(
         title = {
             Column {
@@ -186,7 +180,7 @@ fun AppTopBar(
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.82f),
+                        color = Color.White.copy(alpha = 0.78f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -205,7 +199,7 @@ fun AppTopBar(
         },
         actions = actions,
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = BluePrimary,
+            containerColor = container,
             titleContentColor = Color.White,
             navigationIconContentColor = Color.White,
             actionIconContentColor = Color.White
@@ -214,7 +208,7 @@ fun AppTopBar(
 }
 
 /**
- * Sleek, compact pill search bar without bulky OutlinedTextField vertical padding.
+ * Sleek, compact pill search bar.
  */
 @Composable
 fun CompactSearchBar(
@@ -223,11 +217,12 @@ fun CompactSearchBar(
     placeholder: String,
     modifier: Modifier = Modifier
 ) {
+    val colors = AppTheme.colors
     Surface(
         modifier = modifier.height(42.dp),
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+        border = BorderStroke(1.dp, colors.borderSubtle)
     ) {
         Row(
             modifier = Modifier
@@ -264,7 +259,7 @@ fun CompactSearchBar(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     ),
-                    cursorBrush = SolidColor(BluePrimary),
+                    cursorBrush = SolidColor(colors.primaryText),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions.Default,
                     modifier = Modifier.fillMaxWidth()
@@ -272,14 +267,14 @@ fun CompactSearchBar(
             }
             AnimatedVisibility(
                 visible = query.isNotEmpty(),
-                enter = fadeIn(tween(150)),
-                exit = fadeOut(tween(120))
+                enter = fadeIn(tween(120)),
+                exit = fadeOut(tween(100))
             ) {
                 Box(
                     modifier = Modifier
                         .size(24.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)),
+                        .background(colors.mutedSurface),
                     contentAlignment = Alignment.Center
                 ) {
                     IconButton(
@@ -300,7 +295,7 @@ fun CompactSearchBar(
 }
 
 /**
- * Animated error / status feedback banner.
+ * Animated error / status feedback banner with theme-aware colors.
  */
 @Composable
 fun AnimatedFeedbackBanner(
@@ -311,12 +306,13 @@ fun AnimatedFeedbackBanner(
 ) {
     AnimatedVisibility(
         visible = !message.isNullOrBlank(),
-        enter = expandVertically(tween(200)) + fadeIn(tween(200)),
-        exit = shrinkVertically(tween(180)) + fadeOut(tween(150)),
+        enter = expandVertically(tween(180)) + fadeIn(tween(180)),
+        exit = shrinkVertically(tween(150)) + fadeOut(tween(120)),
         modifier = modifier
     ) {
-        val bg = if (isError) StatusAbsentBg else StatusPresentBg
-        val fg = if (isError) StatusAbsent else StatusPresent
+        val colors = AppTheme.colors
+        val bg = if (isError) colors.absentBg else colors.presentBg
+        val fg = if (isError) colors.absent else colors.present
         Surface(
             color = bg,
             shape = RoundedCornerShape(10.dp),

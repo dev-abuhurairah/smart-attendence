@@ -1,5 +1,6 @@
 package com.smartattendance.app.ui.screens.home
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.smartattendance.app.data.local.prefs.SettingsDataStore
@@ -14,6 +15,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 
+@Immutable
 data class HomeUiState(
     val instituteName: String = "My Institute",
     val todayFormatted: String = LocalDate.now().format(DateTimeFormatter.ofPattern("EEE, dd MMM yyyy")),

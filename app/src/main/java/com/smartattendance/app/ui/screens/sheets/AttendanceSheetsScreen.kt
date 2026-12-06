@@ -1,7 +1,6 @@
 package com.smartattendance.app.ui.screens.sheets
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,16 +61,10 @@ import com.smartattendance.app.data.local.db.dao.SavedSheetSummaryTuple
 import com.smartattendance.app.data.repository.SheetsFilter
 import com.smartattendance.app.ui.components.AppTopBar
 import com.smartattendance.app.ui.components.CompactSearchBar
-import com.smartattendance.app.ui.components.pressScale
 import com.smartattendance.app.ui.screens.export.ExportOptionsDialog
-import com.smartattendance.app.ui.theme.BlueLight
+import com.smartattendance.app.ui.theme.AppSemanticColors
+import com.smartattendance.app.ui.theme.AppTheme
 import com.smartattendance.app.ui.theme.BluePrimary
-import com.smartattendance.app.ui.theme.StatusAbsent
-import com.smartattendance.app.ui.theme.StatusAbsentBg
-import com.smartattendance.app.ui.theme.StatusLeave
-import com.smartattendance.app.ui.theme.StatusLeaveBg
-import com.smartattendance.app.ui.theme.StatusPresent
-import com.smartattendance.app.ui.theme.StatusPresentBg
 import java.time.Instant
 import java.time.ZoneOffset
 
@@ -83,6 +76,7 @@ fun AttendanceSheetsScreen(
     viewModel: AttendanceSheetsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val colors = AppTheme.colors
     var showFilters by remember { mutableStateOf(false) }
     var quickExportSheet by remember { mutableStateOf<SavedSheetSummaryTuple?>(null) }
 
@@ -193,17 +187,16 @@ fun AttendanceSheetsScreen(
                         state.groupedSheets.forEach { (date, sheets) ->
                             item(key = "header_$date", contentType = "date_header") {
                                 Surface(
-                                    color = BlueLight,
+                                    color = colors.primaryTint,
                                     shape = RoundedCornerShape(10.dp),
                                     modifier = Modifier
-                                        .animateItem()
                                         .fillMaxWidth()
                                         .padding(top = 4.dp)
                                 ) {
                                     Text(
                                         text = DateUtils.formatDisplayDate(date),
                                         style = MaterialTheme.typography.labelLarge,
-                                        color = BluePrimary,
+                                        color = colors.primaryText,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                     )
@@ -212,9 +205,9 @@ fun AttendanceSheetsScreen(
                             items(sheets, key = { it.sessionId }, contentType = { "sheet_summary" }) { sheet ->
                                 SheetSummaryCard(
                                     sheet = sheet,
+                                    colors = colors,
                                     onClick = { onOpenSheet(sheet.sessionId) },
-                                    onQuickExport = { quickExportSheet = sheet },
-                                    modifier = Modifier.animateItem()
+                                    onQuickExport = { quickExportSheet = sheet }
                                 )
                             }
                         }
@@ -228,20 +221,17 @@ fun AttendanceSheetsScreen(
 @Composable
 private fun SheetSummaryCard(
     sheet: SavedSheetSummaryTuple,
+    colors: AppSemanticColors,
     onClick: () -> Unit,
     onQuickExport: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val interaction = remember { MutableInteractionSource() }
     Surface(
         onClick = onClick,
-        interactionSource = interaction,
-        modifier = modifier
-            .pressScale(interaction, 0.975f)
-            .fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+        border = BorderStroke(1.dp, colors.borderSubtle)
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
             Row(
@@ -259,10 +249,10 @@ private fun SheetSummaryCard(
                     modifier = Modifier.weight(1f)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Surface(shape = RoundedCornerShape(6.dp), color = BlueLight) {
+                Surface(shape = RoundedCornerShape(6.dp), color = colors.primaryTint) {
                     Text(
                         text = "L${sheet.lectureNumber}",
-                        color = BluePrimary,
+                        color = colors.primaryText,
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
@@ -272,7 +262,7 @@ private fun SheetSummaryCard(
                     Icon(
                         Icons.Outlined.IosShare,
                         contentDescription = "Quick Export",
-                        tint = BluePrimary,
+                        tint = colors.primaryText,
                         modifier = Modifier.size(17.dp)
                     )
                 }
@@ -289,7 +279,7 @@ private fun SheetSummaryCard(
                 Text(
                     text = "Topic: ${sheet.topic}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = BluePrimary,
+                    color = colors.primaryText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -301,9 +291,9 @@ private fun SheetSummaryCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MiniStatusBadge("P ${sheet.presentCount}", StatusPresent, StatusPresentBg)
-                    MiniStatusBadge("A ${sheet.absentCount}", StatusAbsent, StatusAbsentBg)
-                    MiniStatusBadge("L ${sheet.leaveCount}", StatusLeave, StatusLeaveBg)
+                    MiniStatusBadge("P ${sheet.presentCount}", colors.present, colors.presentBg)
+                    MiniStatusBadge("A ${sheet.absentCount}", colors.absent, colors.absentBg)
+                    MiniStatusBadge("L ${sheet.leaveCount}", colors.leave, colors.leaveBg)
                 }
                 Text(
                     text = DateUtils.formatDateTime(sheet.updatedAt),

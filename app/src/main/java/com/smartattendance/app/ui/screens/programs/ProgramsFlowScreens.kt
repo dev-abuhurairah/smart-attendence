@@ -8,7 +8,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -73,10 +72,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartattendance.app.core.DateUtils
 import com.smartattendance.app.data.local.db.dao.SubjectWithTeacherTuple
 import com.smartattendance.app.ui.components.AppTopBar
-import com.smartattendance.app.ui.components.pressScale
-import com.smartattendance.app.ui.theme.BlueLight
+import com.smartattendance.app.ui.theme.AppTheme
 import com.smartattendance.app.ui.theme.BluePrimary
-import com.smartattendance.app.ui.theme.StatusLeave
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -90,6 +87,7 @@ fun ProgramsScreen(
     viewModel: ProgramsFlowViewModel = hiltViewModel()
 ) {
     val programs by viewModel.activePrograms.collectAsStateWithLifecycle()
+    val colors = AppTheme.colors
 
     Scaffold(
         topBar = {
@@ -117,17 +115,12 @@ fun ProgramsScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(programs, key = { it.id }, contentType = { "program_row" }) { program ->
-                    val interaction = remember { MutableInteractionSource() }
                     Surface(
                         onClick = { onProgramSelected(program.id) },
-                        interactionSource = interaction,
-                        modifier = Modifier
-                            .animateItem()
-                            .pressScale(interaction, 0.97f)
-                            .fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                        border = BorderStroke(1.dp, colors.borderSubtle)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -137,13 +130,13 @@ fun ProgramsScreen(
                                 modifier = Modifier
                                     .size(38.dp)
                                     .clip(CircleShape)
-                                    .background(BlueLight),
+                                    .background(colors.primaryTint),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     Icons.Outlined.School,
                                     contentDescription = null,
-                                    tint = BluePrimary,
+                                    tint = colors.primaryText,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -182,6 +175,7 @@ fun SemestersScreen(
     }
     val semesters by viewModel.observeSemesters(programId, showArchived)
         .collectAsStateWithLifecycle(initialValue = emptyList())
+    val colors = AppTheme.colors
 
     Scaffold(
         topBar = {
@@ -223,17 +217,12 @@ fun SemestersScreen(
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(semesters, key = { it.id }, contentType = { "semester_row" }) { sem ->
                         val sec = if (sem.section.isBlank()) "" else " • Sec ${sem.section}"
-                        val interaction = remember { MutableInteractionSource() }
                         Surface(
                             onClick = { onSemesterSelected(sem.id) },
-                            interactionSource = interaction,
-                            modifier = Modifier
-                                .animateItem()
-                                .pressScale(interaction, 0.97f)
-                                .fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp),
                             color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                            border = BorderStroke(1.dp, colors.borderSubtle)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -243,13 +232,13 @@ fun SemestersScreen(
                                     modifier = Modifier
                                         .size(38.dp)
                                         .clip(CircleShape)
-                                        .background(BlueLight),
+                                        .background(colors.primaryTint),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         Icons.Outlined.Class,
                                         contentDescription = null,
-                                        tint = BluePrimary,
+                                        tint = colors.primaryText,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -293,6 +282,7 @@ fun SubjectsScreen(
     val subjects by viewModel.observeSubjects(semesterId)
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val autoNextLecture by viewModel.autoNextLecture.collectAsStateWithLifecycle()
+    val colors = AppTheme.colors
 
     var selectedSubject by remember { mutableStateOf<SubjectWithTeacherTuple?>(null) }
 
@@ -336,17 +326,12 @@ fun SubjectsScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(subjects, key = { it.id }, contentType = { "subject_row" }) { subject ->
-                    val interaction = remember { MutableInteractionSource() }
                     Surface(
                         onClick = { selectedSubject = subject },
-                        interactionSource = interaction,
-                        modifier = Modifier
-                            .animateItem()
-                            .pressScale(interaction, 0.97f)
-                            .fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                        border = BorderStroke(1.dp, colors.borderSubtle)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -356,13 +341,13 @@ fun SubjectsScreen(
                                 modifier = Modifier
                                     .size(38.dp)
                                     .clip(CircleShape)
-                                    .background(BlueLight),
+                                    .background(colors.primaryTint),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     Icons.Outlined.Book,
                                     contentDescription = null,
-                                    tint = BluePrimary,
+                                    tint = colors.primaryText,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -518,7 +503,7 @@ private fun SessionSetupDialog(
                     Text(
                         "Attendance already exists for this date & lecture. Opening will edit the existing sheet.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = StatusLeave,
+                        color = AppTheme.colors.leave,
                         fontWeight = FontWeight.Medium
                     )
                 }
