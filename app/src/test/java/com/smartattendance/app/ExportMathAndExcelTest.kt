@@ -8,6 +8,10 @@ import com.smartattendance.app.export.ExportMetadata
 import com.smartattendance.app.export.FullRegisterExportData
 import com.smartattendance.app.export.RegisterLectureColumn
 import com.smartattendance.app.export.RegisterStudentRow
+import com.smartattendance.app.export.ReportExportData
+import com.smartattendance.app.export.ReportExportRow
+import com.smartattendance.app.export.SingleLectureExportData
+import com.smartattendance.app.export.SingleLectureRow
 import org.dhatim.fastexcel.reader.ReadableWorkbook
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -95,6 +99,75 @@ class ExportMathAndExcelTest {
             }
         } finally {
             tempFile.delete()
+        }
+    }
+
+    @Test
+    fun excelExporter_writesSingleLectureAndReportWithStylingAndEscaping() {
+        System.setProperty("javax.xml.stream.XMLInputFactory", "com.fasterxml.woodstox.stax.WstxInputFactory")
+        val lecFile = File.createTempFile("lecture_test", ".xlsx")
+        val repFile = File.createTempFile("report_test", ".xlsx")
+        try {
+            val meta = ExportMetadata(
+                instituteName = "Test Institute",
+                logoPath = null,
+                programName = "BSCS",
+                semesterLabel = "Sem 3",
+                section = "A",
+                subjectName = "Algorithms",
+                teacherName = "Dr. Sara",
+                dateRangeLabel = "26 Nov 2026 (L1)",
+                leaveRule = LeaveRule.INCLUDE_LEAVE,
+                generatedAtLabel = "26 Nov 2026",
+                topic = "Sorting"
+            )
+            ExcelExporter.exportSingleLecture(
+                SingleLectureExportData(
+                    metadata = meta,
+                    lectureNumber = 1,
+                    rows = listOf(SingleLectureRow("=CS-01", "Ayesha", AttendanceStatus.PRESENT)),
+                    presentCount = 1,
+                    absentCount = 0,
+                    leaveCount = 0
+                ),
+                lecFile
+            )
+            FileInputStream(lecFile).use { fis ->
+                ReadableWorkbook(fis).use { wb ->
+                    val rows = wb.firstSheet.read()
+                    val dataRow = rows.first { it.getCellText(0).contains("CS-01") }
+                    assertEquals("'=CS-01", dataRow.getCellText(0))
+                    assertEquals("P", dataRow.getCellText(2))
+                }
+            }
+
+            ExcelExporter.exportReport(
+                ReportExportData(
+                    instituteName = "Test Institute",
+                    logoPath = null,
+                    reportTitle = "Student-wise Attendance Report",
+                    dateRangeLabel = "All Saved Dates",
+                    activeRuleLabel = "Rule: P / (P + A + L)",
+                    threshold = 75,
+                    totalPresent = 1,
+                    totalAbsent = 2,
+                    totalLeave = 0,
+                    overallPercentageLabel = "33.3%",
+                    rows = listOf(ReportExportRow("=CS-01", "BSCS", 1, 2, 0, "33.3%", true))
+                ),
+                repFile
+            )
+            FileInputStream(repFile).use { fis ->
+                ReadableWorkbook(fis).use { wb ->
+                    val rows = wb.firstSheet.read()
+                    val dataRow = rows.first { it.getCellText(0).contains("CS-01") }
+                    assertEquals("'=CS-01", dataRow.getCellText(0))
+                    assertEquals("LOW (<75%)", dataRow.getCellText(6))
+                }
+            }
+        } finally {
+            lecFile.delete()
+            repFile.delete()
         }
     }
 }

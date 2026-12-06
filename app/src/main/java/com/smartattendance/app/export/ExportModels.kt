@@ -25,7 +25,9 @@ data class ExportMetadata(
     val teacherName: String,
     val dateRangeLabel: String,
     val leaveRule: LeaveRule,
-    val generatedAtLabel: String
+    val generatedAtLabel: String,
+    val topic: String = "",
+    val threshold: Int = 75
 )
 
 data class SingleLectureRow(
@@ -59,7 +61,8 @@ data class RegisterStudentRow(
     val presentCount: Int,
     val absentCount: Int,
     val leaveCount: Int,
-    val percentageLabel: String
+    val percentageLabel: String,
+    val isLowAttendance: Boolean = false
 )
 
 data class FullRegisterExportData(

@@ -134,6 +134,7 @@ data class AttendanceSessionEntity(
     @ColumnInfo(name = "date") val date: String,
     @ColumnInfo(name = "lecture_number") val lectureNumber: Int = 1,
     @ColumnInfo(name = "teacher_name_snapshot") val teacherNameSnapshot: String,
+    @ColumnInfo(name = "topic", defaultValue = "") val topic: String = "",
     @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
     @ColumnInfo(name = "updated_at") val updatedAt: Long = System.currentTimeMillis()
 )
@@ -186,6 +187,7 @@ data class AttendanceDraftEntity(
     @ColumnInfo(name = "subject_id") val subjectId: Long,
     @ColumnInfo(name = "date") val date: String,
     @ColumnInfo(name = "lecture_number") val lectureNumber: Int,
+    @ColumnInfo(name = "topic", defaultValue = "") val topic: String = "",
     @ColumnInfo(name = "updated_at") val updatedAt: Long = System.currentTimeMillis()
 )
 

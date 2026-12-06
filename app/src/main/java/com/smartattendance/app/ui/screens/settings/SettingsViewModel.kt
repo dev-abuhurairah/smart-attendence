@@ -102,6 +102,14 @@ class SettingsViewModel @Inject constructor(
         settingsDataStore.updateLeaveRule(rule)
     }
 
+    fun updateBackupReminderDays(days: Int) = viewModelScope.launch {
+        settingsDataStore.updateBackupReminderDays(days)
+    }
+
+    fun updateAutoNextLecture(enabled: Boolean) = viewModelScope.launch {
+        settingsDataStore.updateAutoNextLecture(enabled)
+    }
+
     fun setPin(pin: String) = viewModelScope.launch {
         if (pin.length !in 4..6 || !pin.all(Char::isDigit)) {
             _messages.value = null to "PIN must be 4 to 6 digits."

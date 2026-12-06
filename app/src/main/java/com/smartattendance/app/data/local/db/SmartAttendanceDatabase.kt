@@ -3,6 +3,8 @@ package com.smartattendance.app.data.local.db
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.smartattendance.app.data.local.db.dao.AttendanceDao
 import com.smartattendance.app.data.local.db.dao.DraftDao
 import com.smartattendance.app.data.local.db.dao.ExportHistoryDao
@@ -38,7 +40,7 @@ import com.smartattendance.app.data.local.db.entity.TeacherEntity
         SetupDraftEntity::class,
         ExportHistoryEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -52,4 +54,13 @@ abstract class SmartAttendanceDatabase : RoomDatabase() {
     abstract fun attendanceDao(): AttendanceDao
     abstract fun draftDao(): DraftDao
     abstract fun exportHistoryDao(): ExportHistoryDao
+
+    companion object {
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE attendance_sessions ADD COLUMN topic TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE attendance_drafts ADD COLUMN topic TEXT NOT NULL DEFAULT ''")
+            }
+        }
+    }
 }

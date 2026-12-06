@@ -46,7 +46,10 @@ data class ReportQuery(
     val startDate: String = DateUtils.todayIso().substring(0, 7) + "-01",
     val endDate: String = DateUtils.todayIso(),
     val programName: String? = null,
-    val semesterLabel: String? = null
+    val semesterLabel: String? = null,
+    val subjectName: String? = null,
+    val searchQuery: String = "",
+    val lowAttendanceOnly: Boolean = false
 )
 
 data class ReportRow(
@@ -57,7 +60,38 @@ data class ReportRow(
     val leaveCount: Int,
     val percentageValue: Double?,
     val percentageLabel: String,
+    val isLowAttendance: Boolean,
+    val studentId: Long? = null
+)
+
+data class StudentSubjectBreakdown(
+    val subjectName: String,
+    val presentCount: Int,
+    val absentCount: Int,
+    val leaveCount: Int,
+    val percentageLabel: String,
     val isLowAttendance: Boolean
+)
+
+data class StudentLectureEntry(
+    val sessionId: Long,
+    val date: String,
+    val lectureNumber: Int,
+    val subjectName: String,
+    val teacherName: String,
+    val topic: String,
+    val status: AttendanceStatus
+)
+
+data class StudentDrillDown(
+    val studentId: Long,
+    val rollNumber: String,
+    val studentName: String,
+    val programAndSemester: String,
+    val overallPercentageLabel: String,
+    val isLowAttendance: Boolean,
+    val subjects: List<StudentSubjectBreakdown>,
+    val timeline: List<StudentLectureEntry>
 )
 
 data class ReportSummary(
@@ -71,7 +105,8 @@ data class ReportSummary(
     val totalLeave: Int,
     val overallPercentageLabel: String,
     val availablePrograms: List<String>,
-    val availableSemesters: List<String>
+    val availableSemesters: List<String>,
+    val availableSubjects: List<String> = emptyList()
 )
 
 @Singleton
@@ -87,6 +122,12 @@ class ReportsRepository @Inject constructor(
         queryFlow
     ) { allRecords, settings, query ->
         buildReportSummary(allRecords, settings.leaveRule, settings.attendanceThreshold, query)
+    }
+
+    suspend fun loadStudentDrillDown(studentId: Long): StudentDrillDown? {
+        val records = attendanceDao.observeAllReportRecords().first()
+        val settings = settingsDataStore.settingsFlow.first()
+        return buildStudentDrillDown(studentId, records, settings.leaveRule, settings.attendanceThreshold)
     }
 
     fun observeExportHistory(): Flow<List<ExportHistoryEntity>> = exportHistoryDao.observeAll()
@@ -171,25 +212,37 @@ class ReportsRepository @Inject constructor(
             query: ReportQuery
         ): ReportSummary {
             val availablePrograms = allRecords.map { it.programName }.distinct().sorted()
-            val availableSemesters = allRecords.map { semesterLabel(it) }.distinct().sorted()
+            val programFiltered = if (query.programName == null) {
+                allRecords
+            } else {
+                allRecords.filter { it.programName == query.programName }
+            }
+            val availableSemesters = programFiltered.map { semesterLabel(it) }.distinct().sorted()
+            val semFiltered = if (query.semesterLabel == null) {
+                programFiltered
+            } else {
+                programFiltered.filter { semesterLabel(it) == query.semesterLabel }
+            }
+            val availableSubjects = semFiltered.map { it.subjectName }.distinct().sorted()
 
             val scoped = allRecords.filter { rec ->
                 val progOk = query.programName == null || rec.programName == query.programName
                 val semOk = query.semesterLabel == null || semesterLabel(rec) == query.semesterLabel
+                val subOk = query.subjectName == null || rec.subjectName == query.subjectName
                 val dateOk = when (query.type) {
                     ReportType.DAILY -> rec.date == query.dailyDate
                     ReportType.MONTHLY -> rec.date.startsWith(query.monthPrefix)
                     ReportType.CUSTOM_RANGE -> rec.date >= query.startDate && rec.date <= query.endDate
                     else -> true
                 }
-                progOk && semOk && dateOk
+                progOk && semOk && subOk && dateOk
             }
 
-            val rows: List<ReportRow> = when (query.type) {
+            val rawRows: List<ReportRow> = when (query.type) {
                 ReportType.DAILY, ReportType.MONTHLY, ReportType.CUSTOM_RANGE -> {
                     scoped.groupBy { "${it.subjectId}_${it.date}_${it.lectureNumber}" }
                         .values
-                        .sortedByDescending { it.first().date }
+                        .sortedWith(compareByDescending<List<ReportRecordTuple>> { it.first().date }.thenByDescending { it.first().lectureNumber })
                         .map { group ->
                             val first = group.first()
                             toReportRow(
@@ -227,7 +280,8 @@ class ReportsRepository @Inject constructor(
                                 secondary = "${first.programName} • ${semesterLabel(first)}",
                                 records = group,
                                 leaveRule = leaveRule,
-                                threshold = threshold
+                                threshold = threshold,
+                                studentId = first.studentId
                             )
                         }
                 }
@@ -246,6 +300,15 @@ class ReportsRepository @Inject constructor(
                             )
                         }
                 }
+            }
+
+            val search = query.searchQuery.trim()
+            val rows = rawRows.filter { row ->
+                val searchOk = search.isEmpty() ||
+                    row.primaryLabel.contains(search, ignoreCase = true) ||
+                    row.secondaryLabel.contains(search, ignoreCase = true)
+                val lowOk = !query.lowAttendanceOnly || row.isLowAttendance
+                searchOk && lowOk
             }
 
             val totalP = scoped.count { it.status == AttendanceStatus.PRESENT }
@@ -276,8 +339,77 @@ class ReportsRepository @Inject constructor(
                 totalLeave = totalL,
                 overallPercentageLabel = overallPct,
                 availablePrograms = availablePrograms,
-                availableSemesters = availableSemesters
+                availableSemesters = availableSemesters,
+                availableSubjects = availableSubjects
             )
+        }
+
+        fun buildStudentDrillDown(
+            studentId: Long,
+            allRecords: List<ReportRecordTuple>,
+            leaveRule: LeaveRule,
+            threshold: Int
+        ): StudentDrillDown? {
+            val studentRecords = allRecords.filter { it.studentId == studentId }
+            if (studentRecords.isEmpty()) return null
+            val first = studentRecords.first()
+            val totalP = studentRecords.count { it.status == AttendanceStatus.PRESENT }
+            val totalA = studentRecords.count { it.status == AttendanceStatus.ABSENT }
+            val totalL = studentRecords.count { it.status == AttendanceStatus.LEAVE }
+            val overallVal = AttendanceMath.calculatePercentageValue(totalP, totalA, totalL, leaveRule)
+            val overallLabel = AttendanceMath.formatPercentage(totalP, totalA, totalL, leaveRule)
+
+            val subjects = studentRecords.groupBy { it.subjectId }.values
+                .sortedBy { it.first().subjectName }
+                .map { group ->
+                    val p = group.count { it.status == AttendanceStatus.PRESENT }
+                    val a = group.count { it.status == AttendanceStatus.ABSENT }
+                    val l = group.count { it.status == AttendanceStatus.LEAVE }
+                    val pctVal = AttendanceMath.calculatePercentageValue(p, a, l, leaveRule)
+                    StudentSubjectBreakdown(
+                        subjectName = group.first().subjectName,
+                        presentCount = p,
+                        absentCount = a,
+                        leaveCount = l,
+                        percentageLabel = AttendanceMath.formatPercentage(p, a, l, leaveRule),
+                        isLowAttendance = pctVal != null && pctVal < threshold
+                    )
+                }
+
+            val timeline = studentRecords
+                .sortedWith(compareByDescending<ReportRecordTuple> { it.date }.thenByDescending { it.lectureNumber })
+                .map { rec ->
+                    StudentLectureEntry(
+                        sessionId = rec.sessionId,
+                        date = rec.date,
+                        lectureNumber = rec.lectureNumber,
+                        subjectName = rec.subjectName,
+                        teacherName = rec.teacherNameSnapshot,
+                        topic = rec.topic,
+                        status = rec.status
+                    )
+                }
+
+            return StudentDrillDown(
+                studentId = studentId,
+                rollNumber = first.rollNumber,
+                studentName = first.studentName,
+                programAndSemester = "${first.programName} • ${semesterLabel(first)}",
+                overallPercentageLabel = overallLabel,
+                isLowAttendance = overallVal != null && overallVal < threshold,
+                subjects = subjects,
+                timeline = timeline
+            )
+        }
+
+        fun buildDefaultersShareText(summary: ReportSummary): String {
+            val lowRows = summary.rows.filter { it.isLowAttendance }
+            val header = "${summary.type.label} Low Attendance (<${summary.threshold}%)\n${summary.dateRangeLabel} • ${summary.activeRuleLabel}"
+            if (lowRows.isEmpty()) return "$header\n\nNo low-attendance entries found."
+            val lines = lowRows.mapIndexed { idx, row ->
+                "${idx + 1}. ${row.primaryLabel} — ${row.percentageLabel} (P:${row.presentCount}, A:${row.absentCount}, L:${row.leaveCount})"
+            }
+            return (listOf(header, "") + lines).joinToString("\n")
         }
 
         private fun semesterLabel(rec: ReportRecordTuple): String {
@@ -290,7 +422,8 @@ class ReportsRepository @Inject constructor(
             secondary: String,
             records: List<ReportRecordTuple>,
             leaveRule: LeaveRule,
-            threshold: Int
+            threshold: Int,
+            studentId: Long? = null
         ): ReportRow {
             val p = records.count { it.status == AttendanceStatus.PRESENT }
             val a = records.count { it.status == AttendanceStatus.ABSENT }
@@ -306,7 +439,8 @@ class ReportsRepository @Inject constructor(
                 leaveCount = l,
                 percentageValue = pctVal,
                 percentageLabel = pctLabel,
-                isLowAttendance = isLow
+                isLowAttendance = isLow,
+                studentId = studentId
             )
         }
     }

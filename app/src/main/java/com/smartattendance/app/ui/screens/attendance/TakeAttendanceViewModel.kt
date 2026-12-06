@@ -18,14 +18,24 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+enum class AttendanceFilter(val label: String) {
+    ALL("Total"),
+    PRESENT("P"),
+    ABSENT("A"),
+    LEAVE("L"),
+    UNMARKED("Left")
+}
+
 data class TakeAttendanceUiState(
     val isLoading: Boolean = true,
     val header: SessionHeaderTuple? = null,
     val date: String = "",
     val lectureNumber: Int = 1,
+    val topic: String = "",
     val students: List<StudentEntity> = emptyList(),
     val marks: Map<Long, AttendanceStatus> = emptyMap(),
     val searchQuery: String = "",
+    val statusFilter: AttendanceFilter = AttendanceFilter.ALL,
     val canUndo: Boolean = false,
     val isEditingExisting: Boolean = false,
     val loadedFromDraft: Boolean = false,
@@ -55,12 +65,19 @@ data class TakeAttendanceUiState(
             }
         }
         val q = searchQuery.trim()
-        val filtered = if (q.isEmpty()) {
-            students
-        } else {
-            students.filter {
-                it.name.contains(q, ignoreCase = true) || it.rollNumber.contains(q, ignoreCase = true)
+        val filtered = students.filter { st ->
+            val matchesQuery = q.isEmpty() ||
+                st.name.contains(q, ignoreCase = true) ||
+                st.rollNumber.contains(q, ignoreCase = true)
+            val status = marks[st.id]
+            val matchesStatus = when (statusFilter) {
+                AttendanceFilter.ALL -> true
+                AttendanceFilter.PRESENT -> status == AttendanceStatus.PRESENT
+                AttendanceFilter.ABSENT -> status == AttendanceStatus.ABSENT
+                AttendanceFilter.LEAVE -> status == AttendanceStatus.LEAVE
+                AttendanceFilter.UNMARKED -> status == null
             }
+            matchesQuery && matchesStatus
         }
         return this.copy(
             filteredStudents = filtered,
@@ -106,6 +123,7 @@ class TakeAttendanceViewModel @Inject constructor(
                             header = ctx.header,
                             students = ctx.students,
                             marks = ctx.initialMarks,
+                            topic = ctx.initialTopic,
                             isEditingExisting = ctx.isEditingExisting,
                             loadedFromDraft = ctx.loadedFromDraft
                         ).withComputedData()
@@ -127,6 +145,18 @@ class TakeAttendanceViewModel @Inject constructor(
         _uiState.update { it.copy(searchQuery = query).withComputedData() }
     }
 
+    fun updateStatusFilter(filter: AttendanceFilter) {
+        _uiState.update {
+            val next = if (it.statusFilter == filter) AttendanceFilter.ALL else filter
+            it.copy(statusFilter = next).withComputedData()
+        }
+    }
+
+    fun updateTopic(topic: String) {
+        _uiState.update { it.copy(topic = topic) }
+        autoSaveDraft(_uiState.value.marks, topic)
+    }
+
     fun markStudent(studentId: Long, status: AttendanceStatus) {
         val current = _uiState.value.marks
         if (current[studentId] == status) return
@@ -142,10 +172,29 @@ class TakeAttendanceViewModel @Inject constructor(
                 errorMessage = null
             ).withComputedData()
         }
-        autoSaveDraft(updated)
+        autoSaveDraft(updated, _uiState.value.topic)
     }
 
-    fun markAllPresent() {
+    fun markAllPresent() = applyBulkStatus(AttendanceStatus.PRESENT)
+
+    fun markAllAbsent() = applyBulkStatus(AttendanceStatus.ABSENT)
+
+    fun clearAllMarks() {
+        val current = _uiState.value.marks
+        if (current.isEmpty()) return
+        undoStack.addLast(current)
+        if (undoStack.size > 50) undoStack.removeFirst()
+        _uiState.update {
+            it.copy(
+                marks = emptyMap(),
+                canUndo = undoStack.isNotEmpty(),
+                errorMessage = null
+            ).withComputedData()
+        }
+        autoSaveDraft(emptyMap(), _uiState.value.topic)
+    }
+
+    private fun applyBulkStatus(status: AttendanceStatus) {
         val current = _uiState.value.marks
         val students = _uiState.value.students
         if (students.isEmpty()) return
@@ -153,7 +202,7 @@ class TakeAttendanceViewModel @Inject constructor(
         undoStack.addLast(current)
         if (undoStack.size > 50) undoStack.removeFirst()
 
-        val updated = students.associate { it.id to AttendanceStatus.PRESENT }
+        val updated = students.associate { it.id to status }
         _uiState.update {
             it.copy(
                 marks = updated,
@@ -162,7 +211,7 @@ class TakeAttendanceViewModel @Inject constructor(
                 errorMessage = null
             ).withComputedData()
         }
-        autoSaveDraft(updated)
+        autoSaveDraft(updated, _uiState.value.topic)
     }
 
     fun undo() {
@@ -174,15 +223,15 @@ class TakeAttendanceViewModel @Inject constructor(
                 errorMessage = null
             ).withComputedData()
         }
-        autoSaveDraft(previous)
+        autoSaveDraft(previous, _uiState.value.topic)
     }
 
-    private fun autoSaveDraft(marks: Map<Long, AttendanceStatus>) {
+    private fun autoSaveDraft(marks: Map<Long, AttendanceStatus>, topic: String) {
         if (_uiState.value.isEditingExisting) return
         draftJob?.cancel()
         draftJob = viewModelScope.launch(Dispatchers.IO) {
             delay(300)
-            repo.saveDraft(subjectId, date, lectureNumber, marks)
+            repo.saveDraft(subjectId, date, lectureNumber, marks, topic)
         }
     }
 
@@ -193,10 +242,11 @@ class TakeAttendanceViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     searchQuery = "",
+                    statusFilter = AttendanceFilter.ALL,
                     highlightUnmarked = true,
                     scrollToStudentId = firstUnmarked.id,
                     errorMessage = "${state.unmarkedCount} student(s) still unmarked. Jumped to ${firstUnmarked.rollNumber}."
-                )
+                ).withComputedData()
             }
             return
         }
@@ -220,7 +270,8 @@ class TakeAttendanceViewModel @Inject constructor(
                 date = date,
                 lectureNumber = lectureNumber,
                 teacherNameSnapshot = teacherName,
-                marks = state.marks
+                marks = state.marks,
+                topic = state.topic
             ).fold(
                 onSuccess = { sessionId ->
                     _uiState.update {

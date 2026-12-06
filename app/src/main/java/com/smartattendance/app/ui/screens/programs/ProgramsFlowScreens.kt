@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,10 +22,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Class
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -39,6 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SelectableDates
@@ -61,6 +65,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -112,36 +117,43 @@ fun ProgramsScreen(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(padding),
+                contentPadding = PaddingValues(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(programs, key = { it.id }) { program ->
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .clickable { onProgramSelected(program.id) },
-                        shape = RoundedCornerShape(16.dp),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                     ) {
                         Row(
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .size(36.dp)
                                     .clip(CircleShape)
                                     .background(BlueLight),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Outlined.School, contentDescription = null, tint = BluePrimary)
+                                Icon(
+                                    Icons.Outlined.School,
+                                    contentDescription = null,
+                                    tint = BluePrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
                             }
-                            Spacer(modifier = Modifier.width(14.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
                             Text(
                                 text = program.name,
                                 style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
                             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
@@ -171,7 +183,7 @@ fun SemestersScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(programName) },
+                title = { Text(programName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -189,21 +201,21 @@ fun SemestersScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Select Semester", style = MaterialTheme.typography.titleMedium)
+                Text("Select Semester", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 FilterChip(
                     selected = showArchived,
                     onClick = { showArchived = !showArchived },
                     label = { Text(if (showArchived) "Showing Archived" else "Show Archived") }
                 )
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             if (semesters.isEmpty()) {
                 EmptyStateCard(
@@ -213,31 +225,36 @@ fun SemestersScreen(
                     onAction = {}
                 )
             } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(semesters, key = { it.id }) { sem ->
-                        val sec = if (sem.section.isBlank()) "" else " • Section ${sem.section}"
+                        val sec = if (sem.section.isBlank()) "" else " • Sec ${sem.section}"
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(12.dp))
                                 .clickable { onSemesterSelected(sem.id) },
-                            shape = RoundedCornerShape(16.dp),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                            shape = RoundedCornerShape(12.dp),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                         ) {
                             Row(
-                                modifier = Modifier.padding(16.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(44.dp)
+                                        .size(36.dp)
                                         .clip(CircleShape)
                                         .background(BlueLight),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Outlined.Class, contentDescription = null, tint = BluePrimary)
+                                    Icon(
+                                        Icons.Outlined.Class,
+                                        contentDescription = null,
+                                        tint = BluePrimary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
                                 }
-                                Spacer(modifier = Modifier.width(14.dp))
+                                Spacer(modifier = Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = "Semester ${sem.semesterNumber}$sec",
@@ -272,15 +289,16 @@ fun SubjectsScreen(
     }
     val subjects by viewModel.observeSubjects(semesterId)
         .collectAsStateWithLifecycle(initialValue = emptyList())
+    val autoNextLecture by viewModel.autoNextLecture.collectAsStateWithLifecycle()
 
     var selectedSubject by remember { mutableStateOf<SubjectWithTeacherTuple?>(null) }
 
     selectedSubject?.let { subject ->
         SessionSetupDialog(
             subject = subject,
-            checkExists = { date, lecture ->
-                viewModel.hasExistingSession(subject.id, date, lecture)
-            },
+            autoSuggestNext = autoNextLecture,
+            suggestNextLecture = { date -> viewModel.suggestNextLectureNumber(subject.id, date) },
+            checkExists = { date, lecture -> viewModel.hasExistingSession(subject.id, date, lecture) },
             onDismiss = { selectedSubject = null },
             onConfirm = { date, lecture ->
                 selectedSubject = null
@@ -292,7 +310,7 @@ fun SubjectsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(semesterLabel) },
+                title = { Text(semesterLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -309,7 +327,7 @@ fun SubjectsScreen(
         if (subjects.isEmpty()) {
             EmptyStateCard(
                 title = "No Subjects Found",
-                message = "Add subjects to this semester in Manage Saved Data.",
+                message = "Add subjects to this semester in Edit / Manage Saved Data.",
                 actionLabel = null,
                 onAction = {},
                 modifier = Modifier.padding(padding)
@@ -318,42 +336,46 @@ fun SubjectsScreen(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(padding),
+                contentPadding = PaddingValues(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(subjects, key = { it.id }) { subject ->
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .clickable { selectedSubject = subject },
-                        shape = RoundedCornerShape(16.dp),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                     ) {
                         Row(
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .size(36.dp)
                                     .clip(CircleShape)
                                     .background(BlueLight),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Outlined.Book, contentDescription = null, tint = BluePrimary)
+                                Icon(
+                                    Icons.Outlined.Book,
+                                    contentDescription = null,
+                                    tint = BluePrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
                             }
-                            Spacer(modifier = Modifier.width(14.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 val title = if (subject.code.isNullOrBlank()) subject.name else "${subject.code} — ${subject.name}"
-                                Text(title, style = MaterialTheme.typography.titleMedium)
-                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
                                         Icons.Outlined.Person,
                                         contentDescription = null,
-                                        modifier = Modifier.size(14.dp),
+                                        modifier = Modifier.size(13.dp),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
@@ -377,6 +399,8 @@ fun SubjectsScreen(
 @Composable
 private fun SessionSetupDialog(
     subject: SubjectWithTeacherTuple,
+    autoSuggestNext: Boolean,
+    suggestNextLecture: suspend (String) -> Int,
     checkExists: suspend (String, Int) -> Boolean,
     onDismiss: () -> Unit,
     onConfirm: (String, Int) -> Unit
@@ -385,6 +409,12 @@ private fun SessionSetupDialog(
     var lectureText by rememberSaveable { mutableStateOf("1") }
     var showDatePicker by remember { mutableStateOf(false) }
     var existsWarning by remember { mutableStateOf(false) }
+
+    LaunchedEffect(selectedDate, autoSuggestNext) {
+        if (autoSuggestNext) {
+            lectureText = suggestNextLecture(selectedDate).toString()
+        }
+    }
 
     val lectureNum = lectureText.toIntOrNull() ?: 0
 
@@ -427,33 +457,59 @@ private fun SessionSetupDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(subject.name) },
+        title = { Text(subject.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     "Teacher: ${subject.teacherName}",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 OutlinedButton(
                     onClick = { showDatePicker = true },
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(42.dp)
                 ) {
-                    Icon(Icons.Outlined.CalendarMonth, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(Icons.Outlined.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text("Date: ${DateUtils.formatDisplayDate(selectedDate)}")
                 }
-                OutlinedTextField(
-                    value = lectureText,
-                    onValueChange = { lectureText = it.filter { c -> c.isDigit() } },
-                    label = { Text("Lecture Number") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedIconButton(
+                        onClick = {
+                            val current = lectureText.toIntOrNull() ?: 1
+                            if (current > 1) lectureText = (current - 1).toString()
+                        },
+                        modifier = Modifier.size(42.dp)
+                    ) {
+                        Icon(Icons.Outlined.Remove, contentDescription = "Previous Lecture")
+                    }
+                    OutlinedTextField(
+                        value = lectureText,
+                        onValueChange = { lectureText = it.filter { c -> c.isDigit() } },
+                        label = { Text("Lecture #") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedIconButton(
+                        onClick = {
+                            val current = lectureText.toIntOrNull() ?: 0
+                            lectureText = (current + 1).toString()
+                        },
+                        modifier = Modifier.size(42.dp)
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = "Next Lecture")
+                    }
+                }
                 if (existsWarning) {
                     Text(
-                        "Attendance already exists for this date & lecture. Opening it will edit the existing sheet.",
+                        "Attendance already exists for this date & lecture. Opening will edit the existing sheet.",
                         style = MaterialTheme.typography.bodySmall,
                         color = StatusLeave,
                         fontWeight = FontWeight.Medium
@@ -487,26 +543,26 @@ private fun EmptyStateCard(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .padding(24.dp),
+            .padding(16.dp),
         contentAlignment = Alignment.Center
     ) {
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp)
+            shape = RoundedCornerShape(14.dp)
         ) {
             Column(
-                modifier = Modifier.padding(24.dp),
+                modifier = Modifier.padding(18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(title, style = MaterialTheme.typography.titleLarge)
-                Spacer(modifier = Modifier.height(8.dp))
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     message,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (actionLabel != null) {
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     Button(
                         onClick = onAction,
                         colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)

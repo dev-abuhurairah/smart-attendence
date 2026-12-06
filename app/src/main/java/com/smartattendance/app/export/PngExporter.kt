@@ -15,7 +15,7 @@ object PngExporter {
 
     fun exportSingleLecturePages(data: SingleLectureExportData, outputDir: File): List<File> {
         outputDir.mkdirs()
-        val rowsPerPage = 28
+        val rowsPerPage = PdfExporter.SINGLE_LECTURE_ROWS_PER_PAGE
         val chunks = if (data.rows.isEmpty()) listOf(emptyList()) else data.rows.chunked(rowsPerPage)
         val totalPages = chunks.size
         val files = mutableListOf<File>()
@@ -32,6 +32,7 @@ object PngExporter {
                     height = PORTRAIT_H / 2f,
                     data = data,
                     rows = pageRows,
+                    startIndex = idx * rowsPerPage,
                     pageNumber = idx + 1,
                     totalPages = totalPages
                 )
@@ -49,15 +50,15 @@ object PngExporter {
 
     fun exportFullRegisterPages(data: FullRegisterExportData, outputDir: File): List<File> {
         outputDir.mkdirs()
-        val rowsPerPage = 18
-        val colsPerPage = 10
+        val rowsPerPage = PdfExporter.REGISTER_ROWS_PER_PAGE
+        val colsPerPage = PdfExporter.REGISTER_COLS_PER_PAGE
         val rowChunks = if (data.rows.isEmpty()) listOf(emptyList()) else data.rows.chunked(rowsPerPage)
         val colSlices = PdfExporter.buildColumnSlices(data.columns.size, colsPerPage)
         val totalPages = rowChunks.size * colSlices.size
         val files = mutableListOf<File>()
 
         var pageCounter = 0
-        rowChunks.forEach { pageRows ->
+        rowChunks.forEachIndexed { rowPageIdx, pageRows ->
             colSlices.forEachIndexed { sliceIdx, colRange ->
                 pageCounter++
                 val file = File(outputDir, String.format(Locale.US, "page_%02d.png", pageCounter))
@@ -71,6 +72,7 @@ object PngExporter {
                         height = LANDSCAPE_H / 2f,
                         data = data,
                         rows = pageRows,
+                        startIndex = rowPageIdx * rowsPerPage,
                         colRange = colRange,
                         includeSummaryCols = sliceIdx == colSlices.lastIndex,
                         pageNumber = pageCounter,
@@ -91,7 +93,7 @@ object PngExporter {
 
     fun exportReportPages(data: ReportExportData, outputDir: File): List<File> {
         outputDir.mkdirs()
-        val rowsPerPage = 26
+        val rowsPerPage = PdfExporter.REPORT_ROWS_PER_PAGE
         val chunks = if (data.rows.isEmpty()) listOf(emptyList()) else data.rows.chunked(rowsPerPage)
         val totalPages = chunks.size
         val files = mutableListOf<File>()
@@ -108,6 +110,7 @@ object PngExporter {
                     height = PORTRAIT_H / 2f,
                     data = data,
                     rows = pageRows,
+                    startIndex = idx * rowsPerPage,
                     pageNumber = idx + 1,
                     totalPages = totalPages
                 )

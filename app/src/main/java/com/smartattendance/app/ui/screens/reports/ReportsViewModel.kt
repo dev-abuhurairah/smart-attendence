@@ -11,8 +11,8 @@ import com.smartattendance.app.data.repository.ExportWriteResult
 import com.smartattendance.app.data.repository.GeneratedExportBundle
 import com.smartattendance.app.data.repository.ReportQuery
 import com.smartattendance.app.data.repository.ReportSummary
-import com.smartattendance.app.data.repository.ReportType
 import com.smartattendance.app.data.repository.ReportsRepository
+import com.smartattendance.app.data.repository.StudentDrillDown
 import com.smartattendance.app.export.ExportFormat
 import com.smartattendance.app.export.ExportMode
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -36,6 +36,7 @@ data class ReportsUiState(
     val query: ReportQuery = ReportQuery(),
     val summary: ReportSummary? = null,
     val exportHistory: List<ExportHistoryItemUi> = emptyList(),
+    val studentDrillDown: StudentDrillDown? = null,
     val isExporting: Boolean = false,
     val pendingSafBundle: GeneratedExportBundle? = null,
     val pendingShareBundle: GeneratedExportBundle? = null,
@@ -53,6 +54,7 @@ class ReportsViewModel @Inject constructor(
     private val _actionState = MutableStateFlow(ReportsActionState())
 
     private data class ReportsActionState(
+        val studentDrillDown: StudentDrillDown? = null,
         val isExporting: Boolean = false,
         val pendingSafBundle: GeneratedExportBundle? = null,
         val pendingShareBundle: GeneratedExportBundle? = null,
@@ -78,6 +80,7 @@ class ReportsViewModel @Inject constructor(
             query = query,
             summary = summary,
             exportHistory = historyUi,
+            studentDrillDown = action.studentDrillDown,
             isExporting = action.isExporting,
             pendingSafBundle = action.pendingSafBundle,
             pendingShareBundle = action.pendingShareBundle,
@@ -88,6 +91,31 @@ class ReportsViewModel @Inject constructor(
 
     fun updateQuery(transform: (ReportQuery) -> ReportQuery) {
         _query.update(transform)
+    }
+
+    fun openStudentDrillDown(studentId: Long) {
+        viewModelScope.launch {
+            val detail = reportsRepo.loadStudentDrillDown(studentId)
+            _actionState.update { it.copy(studentDrillDown = detail) }
+        }
+    }
+
+    fun closeStudentDrillDown() {
+        _actionState.update { it.copy(studentDrillDown = null) }
+    }
+
+    fun shareLowAttendanceList(context: Context) {
+        val summary = uiState.value.summary ?: return
+        val text = ReportsRepository.buildDefaultersShareText(summary)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        runCatching {
+            context.startActivity(Intent.createChooser(intent, "Share Low Attendance List"))
+        }.onFailure {
+            _actionState.update { it.copy(errorMessage = "Unable to open share sheet.") }
+        }
     }
 
     fun exportCurrentReport(format: ExportFormat) {

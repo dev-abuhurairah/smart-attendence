@@ -73,6 +73,7 @@ fun SmartAttendanceNavGraph(
         composable(Routes.HOME) {
             HomeScreen(
                 onNavigateToSetup = { navController.navigate(Routes.SETUP) },
+                onNavigateToManageCatalog = { navController.navigate(Routes.MANAGE_CATALOG) },
                 onNavigateToPrograms = { navController.navigate(Routes.PROGRAMS) },
                 onNavigateToSheets = { navController.navigate(Routes.SHEETS) },
                 onNavigateToReports = { navController.navigate(Routes.REPORTS) },
@@ -172,7 +173,8 @@ fun SmartAttendanceNavGraph(
         composable(Routes.SETTINGS) {
             SettingsScreen(
                 onBack = { navController.popBackStack() },
-                onOpenCopySemester = { navController.navigate(Routes.COPY_SEMESTER) }
+                onOpenCopySemester = { navController.navigate(Routes.COPY_SEMESTER) },
+                onOpenManageCatalog = { navController.navigate(Routes.MANAGE_CATALOG) }
             )
         }
         composable(Routes.COPY_SEMESTER) {

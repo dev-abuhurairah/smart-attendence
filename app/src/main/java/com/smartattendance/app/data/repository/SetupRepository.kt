@@ -211,6 +211,17 @@ class SetupRepository @Inject constructor(
 
     // --- Catalog Management ---
 
+    suspend fun addProgram(name: String): Result<Long> = runCatching {
+        val clean = name.trim().replace(Regex("\\s+"), " ")
+        require(clean.isNotEmpty()) { "Program name cannot be empty." }
+        val norm = normalizeProgramName(clean)
+        val existing = programDao.findByNormalizedName(norm)
+        if (existing != null) {
+            throw IllegalStateException("Program '${existing.name}' already exists.")
+        }
+        programDao.insert(ProgramEntity(name = clean, normalizedName = norm))
+    }
+
     suspend fun updateProgram(program: ProgramEntity, newName: String): Result<Unit> = runCatching {
         val clean = newName.trim().replace(Regex("\\s+"), " ")
         require(clean.isNotEmpty()) { "Program name cannot be empty." }
@@ -240,6 +251,55 @@ class SetupRepository @Inject constructor(
                 DeleteOutcome.ARCHIVED_HAS_HISTORY
             }
         }
+    }
+
+    suspend fun addSemester(
+        programId: Long,
+        semesterNumber: Int,
+        section: String,
+        session: String
+    ): Result<Long> = runCatching {
+        require(semesterNumber > 0) { "Semester number must be greater than 0." }
+        val cleanSection = section.trim()
+        val cleanSession = session.trim()
+        require(cleanSession.isNotEmpty()) { "Session is required (e.g. 2024-2028)." }
+        val dup = semesterDao.findDuplicate(programId, semesterNumber, cleanSection, cleanSession)
+        if (dup != null) {
+            throw IllegalStateException("This semester/section/session already exists in the selected program.")
+        }
+        semesterDao.insert(
+            SemesterEntity(
+                programId = programId,
+                semesterNumber = semesterNumber,
+                section = cleanSection,
+                session = cleanSession
+            )
+        )
+    }
+
+    suspend fun updateSemester(
+        semester: SemesterEntity,
+        programId: Long,
+        semesterNumber: Int,
+        section: String,
+        session: String
+    ): Result<Unit> = runCatching {
+        require(semesterNumber > 0) { "Semester number must be greater than 0." }
+        val cleanSection = section.trim()
+        val cleanSession = session.trim()
+        require(cleanSession.isNotEmpty()) { "Session is required." }
+        val dup = semesterDao.findDuplicate(programId, semesterNumber, cleanSection, cleanSession)
+        if (dup != null && dup.id != semester.id) {
+            throw IllegalStateException("Another semester with these details already exists.")
+        }
+        semesterDao.update(
+            semester.copy(
+                programId = programId,
+                semesterNumber = semesterNumber,
+                section = cleanSection,
+                session = cleanSession
+            )
+        )
     }
 
     suspend fun setSemesterArchived(id: Long, archived: Boolean) {
@@ -287,23 +347,56 @@ class SetupRepository @Inject constructor(
         )
     }
 
-    suspend fun updateStudent(student: StudentEntity, newRoll: String, newName: String): Result<Unit> = runCatching {
+    suspend fun updateStudent(
+        student: StudentEntity,
+        newRoll: String,
+        newName: String,
+        newSemesterId: Long = student.semesterId
+    ): Result<Unit> = runCatching {
         val cleanRoll = newRoll.trim()
-        val cleanName = newName.trim()
+        val cleanName = nameTrimmed(newName)
         require(cleanRoll.isNotEmpty() && cleanName.isNotEmpty()) { "Roll number and name are required." }
         val normRoll = normalizeRollNumber(cleanRoll)
-        val existing = studentDao.findByNormalizedRoll(student.semesterId, normRoll)
+        val existing = studentDao.findByNormalizedRoll(newSemesterId, normRoll)
         if (existing != null && existing.id != student.id) {
-            throw IllegalStateException("Roll number '$cleanRoll' already exists in this semester.")
+            throw IllegalStateException("Roll number '$cleanRoll' already exists in target semester.")
         }
         studentDao.update(
             student.copy(
+                semesterId = newSemesterId,
                 rollNumber = cleanRoll,
                 normalizedRoll = normRoll,
                 name = cleanName
             )
         )
     }
+
+    suspend fun bulkAddStudents(semesterId: Long, students: List<DraftStudent>): Result<Int> = runCatching {
+        require(students.isNotEmpty()) { "No students provided." }
+        db.withTransaction {
+            var added = 0
+            for (st in students) {
+                val roll = st.rollNumber.trim()
+                val name = st.name.trim()
+                if (roll.isEmpty() || name.isEmpty()) continue
+                val normRoll = normalizeRollNumber(roll)
+                if (studentDao.findByNormalizedRoll(semesterId, normRoll) == null) {
+                    studentDao.insert(
+                        StudentEntity(
+                            semesterId = semesterId,
+                            rollNumber = roll,
+                            normalizedRoll = normRoll,
+                            name = name
+                        )
+                    )
+                    added++
+                }
+            }
+            added
+        }
+    }
+
+    private fun nameTrimmed(s: String): String = s.trim()
 
     suspend fun setStudentArchived(id: Long, archived: Boolean) {
         studentDao.setArchived(id, archived)

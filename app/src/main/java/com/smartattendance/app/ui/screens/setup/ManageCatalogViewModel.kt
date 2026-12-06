@@ -1,16 +1,22 @@
 package com.smartattendance.app.ui.screens.setup
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.smartattendance.app.core.NaturalRollComparator
+import com.smartattendance.app.core.normalizeRollNumber
 import com.smartattendance.app.data.local.db.entity.ProgramEntity
 import com.smartattendance.app.data.local.db.entity.SemesterEntity
 import com.smartattendance.app.data.local.db.entity.StudentEntity
 import com.smartattendance.app.data.local.db.entity.SubjectEntity
 import com.smartattendance.app.data.local.db.entity.TeacherEntity
 import com.smartattendance.app.data.repository.DeleteOutcome
+import com.smartattendance.app.data.repository.DraftStudent
 import com.smartattendance.app.data.repository.SetupRepository
+import com.smartattendance.app.export.StudentImporter
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -18,6 +24,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 data class ManageCatalogUiState(
@@ -75,10 +82,15 @@ class ManageCatalogViewModel @Inject constructor(
         feedback.update { null to null }
     }
 
-    fun renameProgram(program: ProgramEntity, newName: String) = viewModelScope.launch {
-        repo.updateProgram(program, newName).fold(
-            onSuccess = { feedback.value = "Program updated." to null },
-            onFailure = { feedback.value = null to (it.message ?: "Failed to update program.") }
+    fun addOrUpdateProgram(existing: ProgramEntity?, name: String) = viewModelScope.launch {
+        val res = if (existing == null) {
+            repo.addProgram(name).map { }
+        } else {
+            repo.updateProgram(existing, name)
+        }
+        res.fold(
+            onSuccess = { feedback.value = "Program saved." to null },
+            onFailure = { feedback.value = null to (it.message ?: "Failed to save program.") }
         )
     }
 
@@ -95,6 +107,24 @@ class ManageCatalogViewModel @Inject constructor(
         } to null
     }
 
+    fun addOrUpdateSemester(
+        existing: SemesterEntity?,
+        programId: Long,
+        semesterNumber: Int,
+        section: String,
+        session: String
+    ) = viewModelScope.launch {
+        val res = if (existing == null) {
+            repo.addSemester(programId, semesterNumber, section, session).map { }
+        } else {
+            repo.updateSemester(existing, programId, semesterNumber, section, session)
+        }
+        res.fold(
+            onSuccess = { feedback.value = "Semester saved." to null },
+            onFailure = { feedback.value = null to (it.message ?: "Failed to save semester.") }
+        )
+    }
+
     fun setSemesterArchived(id: Long, archived: Boolean) = viewModelScope.launch {
         repo.setSemesterArchived(id, archived)
         feedback.value = (if (archived) "Semester archived." else "Semester restored.") to null
@@ -108,15 +138,87 @@ class ManageCatalogViewModel @Inject constructor(
         } to null
     }
 
-    fun addOrUpdateStudent(existing: StudentEntity?, semesterId: Long, roll: String, name: String) = viewModelScope.launch {
+    fun addOrUpdateStudent(
+        existing: StudentEntity?,
+        semesterId: Long,
+        roll: String,
+        name: String
+    ) = viewModelScope.launch {
         val res = if (existing == null) {
             repo.addStudent(semesterId, roll, name)
         } else {
-            repo.updateStudent(existing, roll, name)
+            repo.updateStudent(existing, roll, name, semesterId)
         }
         res.fold(
             onSuccess = { feedback.value = "Student saved." to null },
             onFailure = { feedback.value = null to (it.message ?: "Failed to save student.") }
+        )
+    }
+
+    fun bulkPasteStudents(semesterId: Long, rawText: String) = viewModelScope.launch {
+        val lines = rawText.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        if (lines.isEmpty()) {
+            feedback.value = null to "Enter at least one line (Roll, Name)."
+            return@launch
+        }
+        val parsed = lines.mapNotNull { line ->
+            val parts = when {
+                line.contains("\t") -> line.split("\t", limit = 2)
+                line.contains(",") -> line.split(",", limit = 2)
+                else -> line.split(Regex("\\s+"), limit = 2)
+            }
+            val roll = parts.getOrNull(0)?.trim().orEmpty()
+            val name = parts.getOrNull(1)?.trim().orEmpty()
+            if (roll.isNotEmpty() && name.isNotEmpty()) DraftStudent(roll, name) else null
+        }
+        repo.bulkAddStudents(semesterId, parsed).fold(
+            onSuccess = { added ->
+                feedback.value = "Added $added new student(s) (duplicates/invalid skipped)." to null
+            },
+            onFailure = { err ->
+                feedback.value = null to (err.message ?: "Bulk add failed.")
+            }
+        )
+    }
+
+    fun importStudentsFromFile(context: Context, semesterId: Long, uri: Uri) = viewModelScope.launch {
+        val existingRolls = uiState.value.students
+            .filter { it.semesterId == semesterId }
+            .map { normalizeRollNumber(it.rollNumber) }
+            .toSet()
+
+        val result = withContext(Dispatchers.IO) {
+            runCatching {
+                val mime = context.contentResolver.getType(uri).orEmpty()
+                val name = uri.lastPathSegment.orEmpty().lowercase()
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    if (mime.contains("spreadsheet") || name.endsWith(".xlsx")) {
+                        StudentImporter.parseXlsx(stream, existingRolls)
+                    } else {
+                        StudentImporter.parseCsv(stream, existingRolls)
+                    }
+                } ?: throw IllegalStateException("Could not open selected file.")
+            }
+        }
+        result.fold(
+            onSuccess = { preview ->
+                val valid = preview.rows.filter { it.isValid }.map { DraftStudent(it.rollNumber, it.name) }
+                if (valid.isEmpty()) {
+                    feedback.value = null to "No new valid rows found (${preview.errorCount} issues)."
+                } else {
+                    repo.bulkAddStudents(semesterId, valid).fold(
+                        onSuccess = { added ->
+                            feedback.value = "Imported $added student(s) (${preview.errorCount} skipped)." to null
+                        },
+                        onFailure = { err ->
+                            feedback.value = null to (err.message ?: "Import failed.")
+                        }
+                    )
+                }
+            },
+            onFailure = { err ->
+                feedback.value = null to (err.message ?: "Failed to parse file.")
+            }
         )
     }
 

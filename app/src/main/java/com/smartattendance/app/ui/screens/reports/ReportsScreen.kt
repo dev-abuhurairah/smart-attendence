@@ -3,10 +3,12 @@ package com.smartattendance.app.ui.screens.reports
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,23 +24,29 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
@@ -58,21 +66,27 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartattendance.app.core.DateUtils
 import com.smartattendance.app.data.local.db.entity.ExportHistoryEntity
+import com.smartattendance.app.data.repository.ReportQuery
 import com.smartattendance.app.data.repository.ReportType
+import com.smartattendance.app.data.repository.StudentDrillDown
+import com.smartattendance.app.domain.model.AttendanceStatus
 import com.smartattendance.app.export.ExportFormat
 import com.smartattendance.app.ui.theme.BlueLight
 import com.smartattendance.app.ui.theme.BluePrimary
 import com.smartattendance.app.ui.theme.StatusAbsent
 import com.smartattendance.app.ui.theme.StatusAbsentBg
 import com.smartattendance.app.ui.theme.StatusLeave
+import com.smartattendance.app.ui.theme.StatusLeaveBg
 import com.smartattendance.app.ui.theme.StatusPresent
 import com.smartattendance.app.ui.theme.StatusPresentBg
 import java.time.Instant
@@ -109,6 +123,13 @@ fun ReportsScreen(
             ExportFormat.PDF -> createPdfLauncher.launch(bundle.suggestedName)
             ExportFormat.PNG -> openTreeLauncher.launch(null)
         }
+    }
+
+    state.studentDrillDown?.let { detail ->
+        StudentDrillDownDialog(
+            detail = detail,
+            onDismiss = { viewModel.closeStudentDrillDown() }
+        )
     }
 
     if (showExportMenu) {
@@ -166,6 +187,13 @@ fun ReportsScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
+                actions = {
+                    if (selectedTab == 0 && state.summary?.rows?.any { it.isLowAttendance } == true) {
+                        IconButton(onClick = { viewModel.shareLowAttendanceList(context) }) {
+                            Icon(Icons.Outlined.Share, contentDescription = "Share Low % List", tint = Color.White)
+                        }
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = BluePrimary,
                     titleContentColor = Color.White,
@@ -177,30 +205,30 @@ fun ReportsScreen(
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             TabRow(selectedTabIndex = selectedTab) {
                 Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Analytics") })
-                Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Export History (${state.exportHistory.size})") })
+                Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Exports (${state.exportHistory.size})") })
             }
 
             state.errorMessage?.let { msg ->
-                Surface(color = StatusAbsentBg, modifier = Modifier.fillMaxWidth().padding(12.dp)) {
-                    Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(msg, color = StatusAbsent, modifier = Modifier.weight(1f))
+                Surface(color = StatusAbsentBg, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+                    Row(modifier = Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(msg, color = StatusAbsent, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                         TextButton(onClick = { viewModel.clearMessages() }) { Text("OK") }
                     }
                 }
             }
 
             state.statusMessage?.let { msg ->
-                Surface(color = StatusPresentBg, modifier = Modifier.fillMaxWidth().padding(12.dp)) {
-                    Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(msg, color = StatusPresent, modifier = Modifier.weight(1f))
+                Surface(color = StatusPresentBg, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+                    Row(modifier = Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(msg, color = StatusPresent, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                         TextButton(onClick = { viewModel.clearMessages() }) { Text("OK") }
                     }
                 }
             }
 
             if (state.isExporting) {
-                Box(modifier = Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+                Box(modifier = Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(modifier = Modifier.size(28.dp))
                 }
             }
 
@@ -208,7 +236,8 @@ fun ReportsScreen(
                 AnalyticsTab(
                     state = state,
                     onQueryChange = viewModel::updateQuery,
-                    onExportClick = { showExportMenu = true }
+                    onExportClick = { showExportMenu = true },
+                    onStudentClick = { studentId -> viewModel.openStudentDrillDown(studentId) }
                 )
             } else {
                 ExportHistoryTab(
@@ -227,8 +256,9 @@ fun ReportsScreen(
 @Composable
 private fun AnalyticsTab(
     state: ReportsUiState,
-    onQueryChange: ((com.smartattendance.app.data.repository.ReportQuery) -> com.smartattendance.app.data.repository.ReportQuery) -> Unit,
-    onExportClick: () -> Unit
+    onQueryChange: ((ReportQuery) -> ReportQuery) -> Unit,
+    onExportClick: () -> Unit,
+    onStudentClick: (Long) -> Unit
 ) {
     val summary = state.summary
     var pickingDaily by remember { mutableStateOf(false) }
@@ -273,19 +303,20 @@ private fun AnalyticsTab(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         item {
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 ReportType.entries.forEach { type ->
                     FilterChip(
                         selected = state.query.type == type,
                         onClick = { onQueryChange { it.copy(type = type) } },
-                        label = { Text(type.label) }
+                        label = { Text(type.label, style = MaterialTheme.typography.labelSmall) }
                     )
                 }
             }
@@ -293,22 +324,64 @@ private fun AnalyticsTab(
 
         if (state.query.type == ReportType.DAILY) {
             item {
-                OutlinedButton(onClick = { pickingDaily = true }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Outlined.CalendarMonth, contentDescription = null)
+                OutlinedButton(
+                    onClick = { pickingDaily = true },
+                    modifier = Modifier.fillMaxWidth().height(38.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp)
+                ) {
+                    Icon(Icons.Outlined.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Date: ${DateUtils.formatDisplayDate(state.query.dailyDate)}")
+                    Text("Date: ${DateUtils.formatDisplayDate(state.query.dailyDate)}", style = MaterialTheme.typography.labelLarge)
                 }
             }
         } else if (state.query.type == ReportType.CUSTOM_RANGE) {
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { pickingStart = true }, modifier = Modifier.weight(1f)) {
-                        Text("From: ${state.query.startDate}")
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(
+                        onClick = { pickingStart = true },
+                        modifier = Modifier.weight(1f).height(38.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp)
+                    ) {
+                        Text("From: ${state.query.startDate}", style = MaterialTheme.typography.labelMedium)
                     }
-                    OutlinedButton(onClick = { pickingEnd = true }, modifier = Modifier.weight(1f)) {
-                        Text("To: ${state.query.endDate}")
+                    OutlinedButton(
+                        onClick = { pickingEnd = true },
+                        modifier = Modifier.weight(1f).height(38.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp)
+                    ) {
+                        Text("To: ${state.query.endDate}", style = MaterialTheme.typography.labelMedium)
                     }
                 }
+            }
+        }
+
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = state.query.searchQuery,
+                    onValueChange = { q -> onQueryChange { it.copy(searchQuery = q) } },
+                    placeholder = { Text("Search name, roll, subject", style = MaterialTheme.typography.bodySmall) },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    trailingIcon = if (state.query.searchQuery.isNotEmpty()) {
+                        {
+                            IconButton(onClick = { onQueryChange { it.copy(searchQuery = "") } }, modifier = Modifier.size(26.dp)) {
+                                Icon(Icons.Outlined.Clear, contentDescription = "Clear", modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    } else null,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f)
+                )
+                FilterChip(
+                    selected = state.query.lowAttendanceOnly,
+                    onClick = { onQueryChange { it.copy(lowAttendanceOnly = !it.lowAttendanceOnly) } },
+                    label = { Text("Low Only", style = MaterialTheme.typography.labelSmall) }
+                )
             }
         }
 
@@ -321,14 +394,72 @@ private fun AnalyticsTab(
                     ) {
                         FilterChip(
                             selected = state.query.programName == null,
-                            onClick = { onQueryChange { it.copy(programName = null) } },
-                            label = { Text("All Programs") }
+                            onClick = { onQueryChange { it.copy(programName = null, semesterLabel = null, subjectName = null) } },
+                            label = { Text("All Programs", style = MaterialTheme.typography.labelSmall) }
                         )
                         summary.availablePrograms.forEach { prog ->
                             FilterChip(
                                 selected = state.query.programName == prog,
-                                onClick = { onQueryChange { it.copy(programName = if (it.programName == prog) null else prog) } },
-                                label = { Text(prog) }
+                                onClick = {
+                                    onQueryChange {
+                                        val next = if (it.programName == prog) null else prog
+                                        it.copy(programName = next, semesterLabel = null, subjectName = null)
+                                    }
+                                },
+                                label = { Text(prog, style = MaterialTheme.typography.labelSmall) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (summary.availableSemesters.size > 1) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilterChip(
+                            selected = state.query.semesterLabel == null,
+                            onClick = { onQueryChange { it.copy(semesterLabel = null, subjectName = null) } },
+                            label = { Text("All Semesters", style = MaterialTheme.typography.labelSmall) }
+                        )
+                        summary.availableSemesters.forEach { sem ->
+                            FilterChip(
+                                selected = state.query.semesterLabel == sem,
+                                onClick = {
+                                    onQueryChange {
+                                        val next = if (it.semesterLabel == sem) null else sem
+                                        it.copy(semesterLabel = next, subjectName = null)
+                                    }
+                                },
+                                label = { Text(sem, style = MaterialTheme.typography.labelSmall) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (summary.availableSubjects.size > 1) {
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        FilterChip(
+                            selected = state.query.subjectName == null,
+                            onClick = { onQueryChange { it.copy(subjectName = null) } },
+                            label = { Text("All Subjects", style = MaterialTheme.typography.labelSmall) }
+                        )
+                        summary.availableSubjects.forEach { sub ->
+                            FilterChip(
+                                selected = state.query.subjectName == sub,
+                                onClick = {
+                                    onQueryChange {
+                                        it.copy(subjectName = if (it.subjectName == sub) null else sub)
+                                    }
+                                },
+                                label = { Text(sub, style = MaterialTheme.typography.labelSmall) }
                             )
                         }
                     }
@@ -336,41 +467,42 @@ private fun AnalyticsTab(
             }
 
             item {
-                Surface(color = BlueLight, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(summary.activeRuleLabel, style = MaterialTheme.typography.labelLarge, color = BluePrimary)
-                                Text(
-                                    "Low attendance highlighted below ${summary.threshold}%",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Button(
-                                onClick = onExportClick,
-                                colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)
-                            ) {
-                                Text("Export")
-                            }
+                Surface(color = BlueLight, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "P=${summary.totalPresent}  A=${summary.totalAbsent}  L=${summary.totalLeave}  •  ${summary.overallPercentageLabel}",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = BluePrimary
+                            )
+                            Text(
+                                text = "${summary.activeRuleLabel} • Low < ${summary.threshold}%",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "Overall: P=${summary.totalPresent}  A=${summary.totalAbsent}  L=${summary.totalLeave}  •  ${summary.overallPercentageLabel}",
-                            fontWeight = FontWeight.Bold
-                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Button(
+                            onClick = onExportClick,
+                            modifier = Modifier.height(34.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)
+                        ) {
+                            Text("Export", style = MaterialTheme.typography.labelMedium)
+                        }
                     }
                 }
             }
 
             if (summary.rows.isEmpty()) {
                 item {
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                        Column(modifier = Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("No Saved Attendance", style = MaterialTheme.typography.titleMedium)
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
@@ -383,35 +515,51 @@ private fun AnalyticsTab(
                 }
             } else {
                 items(summary.rows, key = { "${it.primaryLabel}_${it.secondaryLabel}" }) { row ->
+                    val clickableModifier = if (row.studentId != null) {
+                        Modifier.clickable { onStudentClick(row.studentId) }
+                    } else {
+                        Modifier
+                    }
                     Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        border = if (row.isLowAttendance) BorderStroke(1.2.dp, StatusAbsent) else null
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .then(clickableModifier),
+                        shape = RoundedCornerShape(10.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                        border = if (row.isLowAttendance) BorderStroke(1.dp, StatusAbsent) else null
                     ) {
                         Row(
-                            modifier = Modifier.padding(14.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(row.primaryLabel, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    row.secondaryLabel,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    row.primaryLabel,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    "P: ${row.presentCount}  A: ${row.absentCount}  L: ${row.leaveCount}",
-                                    style = MaterialTheme.typography.labelMedium
+                                    "${row.secondaryLabel} • P:${row.presentCount} A:${row.absentCount} L:${row.leaveCount}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
+                            Spacer(modifier = Modifier.width(8.dp))
                             Surface(
                                 color = if (row.isLowAttendance) StatusAbsentBg else StatusPresentBg,
-                                shape = RoundedCornerShape(10.dp)
+                                shape = RoundedCornerShape(8.dp)
                             ) {
                                 Text(
                                     text = row.percentageLabel,
                                     color = if (row.isLowAttendance) StatusAbsent else StatusPresent,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
                             }
                         }
@@ -423,6 +571,105 @@ private fun AnalyticsTab(
 }
 
 @Composable
+private fun StudentDrillDownDialog(
+    detail: StudentDrillDown,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column {
+                Text("${detail.rollNumber} — ${detail.studentName}", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "${detail.programAndSemester} • Overall ${detail.overallPercentageLabel}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (detail.isLowAttendance) StatusAbsent else StatusPresent,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        },
+        text = {
+            LazyColumn(
+                modifier = Modifier.height(340.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                item {
+                    Text("Subject Breakdown", style = MaterialTheme.typography.labelLarge, color = BluePrimary)
+                }
+                items(detail.subjects) { sub ->
+                    Surface(
+                        color = if (sub.isLowAttendance) StatusAbsentBg else BlueLight.copy(alpha = 0.6f),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(sub.subjectName, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                Text("P:${sub.presentCount} A:${sub.absentCount} L:${sub.leaveCount}", style = MaterialTheme.typography.labelSmall)
+                            }
+                            Text(
+                                sub.percentageLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (sub.isLowAttendance) StatusAbsent else StatusPresent
+                            )
+                        }
+                    }
+                }
+                item {
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    Text("Lecture Timeline (${detail.timeline.size})", style = MaterialTheme.typography.labelLarge, color = BluePrimary)
+                }
+                items(detail.timeline) { entry ->
+                    val (fg, bg) = when (entry.status) {
+                        AttendanceStatus.PRESENT -> StatusPresent to StatusPresentBg
+                        AttendanceStatus.ABSENT -> StatusAbsent to StatusAbsentBg
+                        AttendanceStatus.LEAVE -> StatusLeave to StatusLeaveBg
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "${DateUtils.formatDisplayDate(entry.date)} (L${entry.lectureNumber}) • ${entry.subjectName}",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium
+                            )
+                            val topicPart = if (entry.topic.isBlank()) "" else " • ${entry.topic}"
+                            Text(
+                                "${entry.teacherName}$topicPart",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Surface(color = bg, shape = RoundedCornerShape(6.dp)) {
+                            Text(
+                                entry.status.code,
+                                color = fg,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        }
+    )
+}
+
+@Composable
 private fun ExportHistoryTab(
     items: List<ExportHistoryItemUi>,
     onOpen: (ExportHistoryEntity) -> Unit,
@@ -431,11 +678,11 @@ private fun ExportHistoryTab(
     onRemove: (ExportHistoryEntity) -> Unit
 ) {
     if (items.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(modifier = Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                Column(modifier = Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("No Exported Files Yet", style = MaterialTheme.typography.titleMedium)
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         "Files you export as Excel, PDF, or PNG will appear here.",
                         style = MaterialTheme.typography.bodySmall,
@@ -448,16 +695,17 @@ private fun ExportHistoryTab(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         items(items, key = { it.entity.id }) { item ->
             val e = item.entity
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(14.dp)) {
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp)) {
+                Column(modifier = Modifier.padding(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(e.fileName, fontWeight = FontWeight.SemiBold)
+                            Text(e.fileName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                             Text(
                                 "${e.format} • ${e.mode} • ${e.programName} (${e.semesterLabel})",
                                 style = MaterialTheme.typography.bodySmall,
@@ -475,38 +723,48 @@ private fun ExportHistoryTab(
                                     "Missing",
                                     color = StatusAbsent,
                                     style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                                 )
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (item.isAccessible) {
-                            OutlinedButton(onClick = { onOpen(e) }) {
-                                Icon(Icons.Outlined.FileOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+                            OutlinedButton(
+                                onClick = { onOpen(e) },
+                                modifier = Modifier.height(34.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp)
+                            ) {
+                                Icon(Icons.Outlined.FileOpen, contentDescription = null, modifier = Modifier.size(15.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Open")
+                                Text("Open", style = MaterialTheme.typography.labelMedium)
                             }
                             if (!e.isTreeUri) {
-                                OutlinedButton(onClick = { onShare(e) }) {
-                                    Icon(Icons.Outlined.IosShare, contentDescription = null, modifier = Modifier.size(16.dp))
+                                OutlinedButton(
+                                    onClick = { onShare(e) },
+                                    modifier = Modifier.height(34.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp)
+                                ) {
+                                    Icon(Icons.Outlined.IosShare, contentDescription = null, modifier = Modifier.size(15.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Share")
+                                    Text("Share", style = MaterialTheme.typography.labelMedium)
                                 }
                             }
                         } else {
                             Button(
                                 onClick = { onRecreate(e) },
+                                modifier = Modifier.height(34.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = StatusLeave)
                             ) {
-                                Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(15.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Recreate")
+                                Text("Recreate", style = MaterialTheme.typography.labelMedium)
                             }
                         }
-                        IconButton(onClick = { onRemove(e) }) {
-                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "Remove from list", tint = StatusAbsent)
+                        IconButton(onClick = { onRemove(e) }, modifier = Modifier.size(34.dp)) {
+                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "Remove from list", tint = StatusAbsent, modifier = Modifier.size(18.dp))
                         }
                     }
                 }

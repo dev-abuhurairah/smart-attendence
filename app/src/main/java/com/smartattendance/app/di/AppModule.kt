@@ -30,7 +30,9 @@ object AppModule {
             context,
             SmartAttendanceDatabase::class.java,
             "smart_attendance.db"
-        ).build()
+        )
+            .addMigrations(SmartAttendanceDatabase.MIGRATION_1_2)
+            .build()
     }
 
     @Provides fun provideHomeSummaryDao(db: SmartAttendanceDatabase): HomeSummaryDao = db.homeSummaryDao()

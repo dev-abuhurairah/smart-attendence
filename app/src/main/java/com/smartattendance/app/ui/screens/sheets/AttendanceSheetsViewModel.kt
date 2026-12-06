@@ -59,6 +59,10 @@ class AttendanceSheetsViewModel @Inject constructor(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AttendanceSheetsUiState())
 
+    fun updateSearchQuery(query: String) {
+        _filter.update { it.copy(searchQuery = query) }
+    }
+
     fun updateFilter(transform: (SheetsFilter) -> SheetsFilter) {
         _filter.update(transform)
     }

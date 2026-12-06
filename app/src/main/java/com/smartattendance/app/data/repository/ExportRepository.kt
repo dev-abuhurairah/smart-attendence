@@ -100,7 +100,9 @@ class ExportRepository @Inject constructor(
                         teacherName = summary.teacherNameSnapshot,
                         dateRangeLabel = "${DateUtils.formatDisplayDate(summary.date)} (L${summary.lectureNumber})",
                         leaveRule = settings.leaveRule,
-                        generatedAtLabel = DateUtils.formatDateTime(stamp)
+                        generatedAtLabel = DateUtils.formatDateTime(stamp),
+                        topic = summary.topic,
+                        threshold = settings.attendanceThreshold
                     )
                     val data = SingleLectureExportData(
                         metadata = meta,
@@ -157,7 +159,8 @@ class ExportRepository @Inject constructor(
                         teacherName = header.teacherName,
                         dateRangeLabel = dateRange,
                         leaveRule = settings.leaveRule,
-                        generatedAtLabel = DateUtils.formatDateTime(stamp)
+                        generatedAtLabel = DateUtils.formatDateTime(stamp),
+                        threshold = settings.attendanceThreshold
                     )
                     val columns = sessions.map { RegisterLectureColumn(it.id, it.date, it.lectureNumber) }
                     val rows = students.map { st ->
@@ -165,6 +168,7 @@ class ExportRepository @Inject constructor(
                         val p = statuses.count { it == AttendanceStatus.PRESENT }
                         val a = statuses.count { it == AttendanceStatus.ABSENT }
                         val l = statuses.count { it == AttendanceStatus.LEAVE }
+                        val pctVal = AttendanceMath.calculatePercentageValue(p, a, l, settings.leaveRule)
                         val pct = AttendanceMath.formatPercentage(p, a, l, settings.leaveRule)
                         RegisterStudentRow(
                             rollNumber = st.rollNumber,
@@ -174,7 +178,8 @@ class ExportRepository @Inject constructor(
                             presentCount = p,
                             absentCount = a,
                             leaveCount = l,
-                            percentageLabel = pct
+                            percentageLabel = pct,
+                            isLowAttendance = pctVal != null && pctVal < settings.attendanceThreshold
                         )
                     }
                     val data = FullRegisterExportData(metadata = meta, columns = columns, rows = rows)

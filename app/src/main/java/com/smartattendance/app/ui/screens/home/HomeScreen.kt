@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.automirrored.outlined.PlaylistAddCheck
 import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.Chat
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Tune
@@ -69,6 +71,7 @@ import com.smartattendance.app.ui.theme.BluePrimary
 @Composable
 fun HomeScreen(
     onNavigateToSetup: () -> Unit,
+    onNavigateToManageCatalog: () -> Unit,
     onNavigateToPrograms: () -> Unit,
     onNavigateToSheets: () -> Unit,
     onNavigateToReports: () -> Unit,
@@ -88,7 +91,7 @@ fun HomeScreen(
                 .navigationBarsPadding()
         ) {
             val isWide = maxWidth >= 600.dp
-            val columns = if (isWide) 4 else 2
+            val columns = if (isWide) 5 else 2
 
             Column(
                 modifier = Modifier
@@ -96,7 +99,7 @@ fun HomeScreen(
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Top Blue Banking-style Header
+                // Compact Blue Header
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -106,119 +109,121 @@ fun HomeScreen(
                             )
                         )
                         .statusBarsPadding()
-                        .padding(horizontal = 20.dp, vertical = 18.dp)
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .padding(bottom = 26.dp)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 52.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Smart Attendance",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = Color.White
+                            )
+                            Text(
+                                text = "Offline Classroom Register",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.82f)
+                            )
+                        }
+                        IconButton(
+                            onClick = onNavigateToSettings,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.16f))
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Smart Attendance",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = Color.White
-                                )
-                                Text(
-                                    text = "Offline Classroom Register",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = Color.White.copy(alpha = 0.8f)
-                                )
-                            }
-                            IconButton(
-                                onClick = onNavigateToSettings,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.14f))
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Settings,
-                                    contentDescription = "Settings",
-                                    tint = Color.White
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Outlined.Settings,
+                                contentDescription = "Settings",
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                     }
                 }
 
-                // Content Container (centered on tablets/foldables)
+                // Content Container
                 Column(
                     modifier = Modifier
                         .widthIn(max = 840.dp)
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                        .offset(y = (-20).dp)
+                        .padding(horizontal = 12.dp)
                 ) {
-                    // Summary Card overlapping the blue header
+                    // Compact Summary Card
                     Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 0.dp)
-                            .clip(RoundedCornerShape(20.dp)),
-                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+                        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
                     ) {
-                        Column(modifier = Modifier.padding(20.dp)) {
-                            Text(
-                                text = state.instituteName,
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = state.todayFormatted,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = state.instituteName,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = state.todayFormatted,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
 
-                            Spacer(modifier = Modifier.height(16.dp))
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-                            Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                            Spacer(modifier = Modifier.height(10.dp))
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 SummaryStat(
-                                    label = "Active Programs",
+                                    label = "Programs",
                                     value = state.activeProgramCount.toString(),
                                     modifier = Modifier.weight(1f)
                                 )
                                 SummaryStat(
-                                    label = "Active Students",
+                                    label = "Students",
                                     value = state.activeStudentCount.toString(),
                                     modifier = Modifier.weight(1f)
                                 )
                             }
 
-                            Spacer(modifier = Modifier.height(18.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Button(
                                     onClick = onNavigateToPrograms,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(48.dp),
-                                    shape = RoundedCornerShape(12.dp),
+                                        .height(40.dp),
+                                    shape = RoundedCornerShape(10.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = BluePrimary,
                                         contentColor = Color.White
                                     ),
-                                    contentPadding = PaddingValues(horizontal = 12.dp)
+                                    contentPadding = PaddingValues(horizontal = 10.dp)
                                 ) {
                                     Text(
                                         text = "Take Attendance",
+                                        style = MaterialTheme.typography.labelLarge,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -228,15 +233,16 @@ fun HomeScreen(
                                     onClick = onNavigateToReports,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(48.dp),
-                                    shape = RoundedCornerShape(12.dp),
+                                        .height(40.dp),
+                                    shape = RoundedCornerShape(10.dp),
                                     colors = ButtonDefaults.outlinedButtonColors(
                                         contentColor = MaterialTheme.colorScheme.primary
                                     ),
-                                    contentPadding = PaddingValues(horizontal = 12.dp)
+                                    contentPadding = PaddingValues(horizontal = 10.dp)
                                 ) {
                                     Text(
                                         text = "Reports",
+                                        style = MaterialTheme.typography.labelLarge,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -245,60 +251,74 @@ fun HomeScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(18.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
                     if (state.showBackupReminder) {
                         Card(
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 10.dp),
                             colors = CardDefaults.cardColors(containerColor = BlueLight),
-                            shape = RoundedCornerShape(14.dp)
+                            shape = RoundedCornerShape(12.dp)
                         ) {
                             Row(
-                                modifier = Modifier.padding(14.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         "Backup Recommended",
-                                        style = MaterialTheme.typography.titleSmall,
+                                        style = MaterialTheme.typography.labelLarge,
                                         color = BlueDark,
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        "No backup made in the last 14 days.",
+                                        "No backup in ${state.backupReminderDays}+ days.",
                                         style = MaterialTheme.typography.bodySmall
                                     )
                                 }
-                                TextButton(onClick = onNavigateToSettings) { Text("Backup") }
-                                TextButton(onClick = { viewModel.dismissBackupReminder() }) { Text("Dismiss") }
+                                TextButton(
+                                    onClick = onNavigateToSettings,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                ) { Text("Backup") }
+                                TextButton(
+                                    onClick = { viewModel.dismissBackupReminder() },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                ) { Text("Dismiss") }
                             }
                         }
                     }
 
                     Text(
                         text = "Quick Menu",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.padding(horizontal = 4.dp)
+                        modifier = Modifier.padding(horizontal = 2.dp, vertical = 4.dp)
                     )
 
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    val menuItems = remember(onNavigateToSetup, onNavigateToPrograms, onNavigateToSheets, onNavigateToReports) {
+                    val menuItems = remember(
+                        onNavigateToPrograms,
+                        onNavigateToSheets,
+                        onNavigateToReports,
+                        onNavigateToManageCatalog,
+                        onNavigateToSetup
+                    ) {
                         listOf(
-                            HomeMenuItem("Setup", Icons.Outlined.Tune, onNavigateToSetup),
                             HomeMenuItem("Programs", Icons.Outlined.School, onNavigateToPrograms),
-                            HomeMenuItem("Attendance Sheets", Icons.AutoMirrored.Outlined.PlaylistAddCheck, onNavigateToSheets),
-                            HomeMenuItem("Reports", Icons.Outlined.Assessment, onNavigateToReports)
+                            HomeMenuItem("Sheets", Icons.AutoMirrored.Outlined.PlaylistAddCheck, onNavigateToSheets),
+                            HomeMenuItem("Reports", Icons.Outlined.Assessment, onNavigateToReports),
+                            HomeMenuItem("Edit / Manage", Icons.Outlined.EditNote, onNavigateToManageCatalog),
+                            HomeMenuItem("Setup Wizard", Icons.Outlined.Tune, onNavigateToSetup)
                         )
                     }
 
                     val rows = remember(menuItems, columns) { menuItems.chunked(columns) }
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         rows.forEach { rowItems ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 rowItems.forEach { item ->
                                     HomeMenuTile(
@@ -313,12 +333,9 @@ fun HomeScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    // Developer Credits Card
+                    Spacer(modifier = Modifier.height(12.dp))
                     DeveloperCreditsCard()
-
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
             }
         }
@@ -326,73 +343,55 @@ fun HomeScreen(
 }
 
 @Composable
-private fun DeveloperCreditsCard(
-    modifier: Modifier = Modifier
-) {
+private fun DeveloperCreditsCard(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val whatsappNumber = "03467922243"
     val internationalNumber = "923467922243"
 
     Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp)),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                 Surface(
                     shape = CircleShape,
                     color = BlueLight,
-                    modifier = Modifier.size(38.dp)
+                    modifier = Modifier.size(32.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Outlined.Code,
                             contentDescription = "Developer",
                             tint = BluePrimary,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Column {
                     Text(
-                        text = "Developed by",
+                        text = "Dev: Abu Hurairah",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = BluePrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Feedback welcome",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Text(
-                        text = "Abu Hurairah",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = BluePrimary
-                    )
                 }
             }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Text(
-                text = "Feedbacks are always welcome",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(modifier = Modifier.height(14.dp))
 
             Button(
                 onClick = {
@@ -402,31 +401,29 @@ private fun DeveloperCreditsCard(
                         context.startActivity(intent)
                     } catch (_: Exception) {
                         try {
-                            val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$whatsappNumber"))
-                            context.startActivity(dialIntent)
+                            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$whatsappNumber")))
                         } catch (_: Exception) {
-                            // Ignored if device lacks dialer/browser
                         }
                     }
                 },
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFF25D366),
                     contentColor = Color.White
                 ),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
-                modifier = Modifier.height(44.dp)
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                modifier = Modifier.height(34.dp)
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Chat,
                     contentDescription = "WhatsApp",
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(15.dp)
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(5.dp))
                 Text(
-                    text = "WhatsApp: $whatsappNumber",
+                    text = whatsappNumber,
                     fontWeight = FontWeight.SemiBold,
-                    style = MaterialTheme.typography.labelLarge
+                    style = MaterialTheme.typography.labelSmall
                 )
             }
         }
@@ -441,22 +438,26 @@ private fun SummaryStat(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
     ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold
-            )
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold
             )
         }
     }
@@ -475,23 +476,22 @@ private fun HomeMenuTile(
 ) {
     Card(
         modifier = modifier
-            .height(124.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .height(74.dp)
+            .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = item.onClick),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(36.dp)
                     .clip(CircleShape)
                     .background(BlueLight),
                 contentAlignment = Alignment.Center
@@ -500,10 +500,10 @@ private fun HomeMenuTile(
                     imageVector = item.icon,
                     contentDescription = item.title,
                     tint = BluePrimary,
-                    modifier = Modifier.size(26.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.width(10.dp))
             Text(
                 text = item.title,
                 style = MaterialTheme.typography.labelLarge,

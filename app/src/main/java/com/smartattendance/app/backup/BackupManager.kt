@@ -62,6 +62,8 @@ class BackupManager @Inject constructor(
                 put("themeMode", settings.themeMode.name)
                 put("attendanceThreshold", settings.attendanceThreshold)
                 put("leaveRule", settings.leaveRule.name)
+                put("backupReminderDays", settings.backupReminderDays)
+                put("autoNextLecture", settings.autoNextLecture)
                 // PIN hash/salt intentionally excluded from backups
             }
 
@@ -185,8 +187,8 @@ class BackupManager @Inject constructor(
             }
             insertArray(dbJson.getJSONArray("attendance_sessions")) { o ->
                 writable.execSQL(
-                    "INSERT INTO attendance_sessions (id, subject_id, date, lecture_number, teacher_name_snapshot, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    arrayOf(o.getLong("id"), o.getLong("subject_id"), o.getString("date"), o.getInt("lecture_number"), o.getString("teacher_name_snapshot"), o.getLong("created_at"), o.getLong("updated_at"))
+                    "INSERT INTO attendance_sessions (id, subject_id, date, lecture_number, teacher_name_snapshot, topic, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    arrayOf(o.getLong("id"), o.getLong("subject_id"), o.getString("date"), o.getInt("lecture_number"), o.getString("teacher_name_snapshot"), o.optString("topic", ""), o.getLong("created_at"), o.getLong("updated_at"))
                 )
             }
             insertArray(dbJson.getJSONArray("attendance_records")) { o ->
@@ -202,6 +204,8 @@ class BackupManager @Inject constructor(
         if (s.has("themeMode")) runCatching { ThemeMode.valueOf(s.getString("themeMode")) }.getOrNull()?.let { settingsDataStore.updateThemeMode(it) }
         if (s.has("attendanceThreshold")) settingsDataStore.updateAttendanceThreshold(s.getInt("attendanceThreshold"))
         if (s.has("leaveRule")) runCatching { LeaveRule.valueOf(s.getString("leaveRule")) }.getOrNull()?.let { settingsDataStore.updateLeaveRule(it) }
+        if (s.has("backupReminderDays")) settingsDataStore.updateBackupReminderDays(s.getInt("backupReminderDays"))
+        if (s.has("autoNextLecture")) settingsDataStore.updateAutoNextLecture(s.getBoolean("autoNextLecture"))
 
         val logoTarget = File(context.filesDir, "institute_logo.png")
         if (parsed.logoBytes != null) {

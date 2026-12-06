@@ -48,4 +48,13 @@ class SheetsFilterTest {
         val wrongTeacher = matching.copy(teacherName = "Prof. Ali")
         assertFalse(wrongTeacher.matches(sampleSheet))
     }
+
+    @Test
+    fun sheetsFilter_matchesSearchQueryAcrossFields() {
+        val withTopic = sampleSheet.copy(topic = "Binary Search Trees")
+        assertTrue(SheetsFilter(searchQuery = "trees").matches(withTopic))
+        assertTrue(SheetsFilter(searchQuery = "CS-201").matches(withTopic))
+        assertTrue(SheetsFilter(searchQuery = "2026-11").matches(withTopic))
+        assertFalse(SheetsFilter(searchQuery = "Physics").matches(withTopic))
+    }
 }

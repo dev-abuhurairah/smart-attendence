@@ -26,6 +26,8 @@ data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val attendanceThreshold: Int = 75,
     val leaveRule: LeaveRule = LeaveRule.INCLUDE_LEAVE,
+    val backupReminderDays: Int = 14,
+    val autoNextLecture: Boolean = true,
     val lastBackupTimestamp: Long = 0L,
     val backupReminderDismissedAt: Long = 0L,
     val appLockEnabled: Boolean = false,
@@ -46,6 +48,8 @@ class SettingsDataStore @Inject constructor(
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val ATTENDANCE_THRESHOLD = intPreferencesKey("attendance_threshold")
         val LEAVE_RULE = stringPreferencesKey("leave_rule")
+        val BACKUP_REMINDER_DAYS = intPreferencesKey("backup_reminder_days")
+        val AUTO_NEXT_LECTURE = booleanPreferencesKey("auto_next_lecture")
         val LAST_BACKUP_TS = longPreferencesKey("last_backup_ts")
         val BACKUP_REMINDER_DISMISSED_AT = longPreferencesKey("backup_reminder_dismissed_at")
         val APP_LOCK_ENABLED = booleanPreferencesKey("app_lock_enabled")
@@ -63,6 +67,8 @@ class SettingsDataStore @Inject constructor(
             themeMode = prefs[Keys.THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM,
             attendanceThreshold = prefs[Keys.ATTENDANCE_THRESHOLD] ?: 75,
             leaveRule = prefs[Keys.LEAVE_RULE]?.let { runCatching { LeaveRule.valueOf(it) }.getOrNull() } ?: LeaveRule.INCLUDE_LEAVE,
+            backupReminderDays = prefs[Keys.BACKUP_REMINDER_DAYS] ?: 14,
+            autoNextLecture = prefs[Keys.AUTO_NEXT_LECTURE] ?: true,
             lastBackupTimestamp = prefs[Keys.LAST_BACKUP_TS] ?: 0L,
             backupReminderDismissedAt = prefs[Keys.BACKUP_REMINDER_DISMISSED_AT] ?: 0L,
             appLockEnabled = prefs[Keys.APP_LOCK_ENABLED] ?: false,
@@ -94,6 +100,14 @@ class SettingsDataStore @Inject constructor(
 
     suspend fun updateLeaveRule(rule: LeaveRule) {
         context.dataStore.edit { it[Keys.LEAVE_RULE] = rule.name }
+    }
+
+    suspend fun updateBackupReminderDays(days: Int) {
+        context.dataStore.edit { it[Keys.BACKUP_REMINDER_DAYS] = days.coerceAtLeast(0) }
+    }
+
+    suspend fun updateAutoNextLecture(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.AUTO_NEXT_LECTURE] = enabled }
     }
 
     suspend fun updateLastBackupTimestamp(timestamp: Long = System.currentTimeMillis()) {

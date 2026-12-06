@@ -28,6 +28,7 @@ data class MarkingContext(
     val header: SessionHeaderTuple,
     val students: List<StudentEntity>,
     val initialMarks: Map<Long, AttendanceStatus>,
+    val initialTopic: String = "",
     val isEditingExisting: Boolean,
     val loadedFromDraft: Boolean
 )
@@ -58,6 +59,11 @@ class AttendanceRepository @Inject constructor(
     suspend fun hasExistingSession(subjectId: Long, date: String, lectureNumber: Int): Boolean =
         attendanceDao.findSession(subjectId, date, lectureNumber) != null
 
+    suspend fun suggestNextLectureNumber(subjectId: Long, date: String): Int {
+        val max = attendanceDao.getMaxLectureNumber(subjectId, date) ?: 0
+        return max + 1
+    }
+
     suspend fun loadMarkingContext(
         subjectId: Long,
         date: String,
@@ -78,6 +84,7 @@ class AttendanceRepository @Inject constructor(
                 header = header.copy(teacherName = existingSession.teacherNameSnapshot),
                 students = students,
                 initialMarks = records,
+                initialTopic = existingSession.topic,
                 isEditingExisting = true,
                 loadedFromDraft = false
             )
@@ -92,6 +99,7 @@ class AttendanceRepository @Inject constructor(
                 header = header,
                 students = students,
                 initialMarks = draftMarks,
+                initialTopic = draft?.topic.orEmpty(),
                 isEditingExisting = false,
                 loadedFromDraft = draft != null && draftMarks.isNotEmpty()
             )
@@ -102,23 +110,27 @@ class AttendanceRepository @Inject constructor(
         subjectId: Long,
         date: String,
         lectureNumber: Int,
-        marks: Map<Long, AttendanceStatus>
+        marks: Map<Long, AttendanceStatus>,
+        topic: String = ""
     ) {
-        if (marks.isEmpty()) {
+        if (marks.isEmpty() && topic.isBlank()) {
             draftDao.deleteAttendanceDraft(subjectId, date, lectureNumber)
             return
         }
         db.withTransaction {
             val existing = draftDao.findAttendanceDraft(subjectId, date, lectureNumber)
             val draftId = if (existing != null) {
-                draftDao.upsertAttendanceDraft(existing.copy(updatedAt = System.currentTimeMillis()))
+                draftDao.upsertAttendanceDraft(
+                    existing.copy(topic = topic.trim(), updatedAt = System.currentTimeMillis())
+                )
                 existing.id
             } else {
                 draftDao.upsertAttendanceDraft(
                     AttendanceDraftEntity(
                         subjectId = subjectId,
                         date = date,
-                        lectureNumber = lectureNumber
+                        lectureNumber = lectureNumber,
+                        topic = topic.trim()
                     )
                 )
             }
@@ -140,16 +152,18 @@ class AttendanceRepository @Inject constructor(
         date: String,
         lectureNumber: Int,
         teacherNameSnapshot: String,
-        marks: Map<Long, AttendanceStatus>
+        marks: Map<Long, AttendanceStatus>,
+        topic: String = ""
     ): Result<Long> = runCatching {
         require(!DateUtils.isFutureIsoDate(date)) { "Future dates are not allowed." }
         require(lectureNumber > 0) { "Lecture number must be at least 1." }
+        val cleanTopic = topic.trim()
 
         db.withTransaction {
             val now = System.currentTimeMillis()
             val existing = attendanceDao.findSession(subjectId, date, lectureNumber)
             val sessionId = if (existing != null) {
-                attendanceDao.updateSession(existing.copy(updatedAt = now))
+                attendanceDao.updateSession(existing.copy(topic = cleanTopic, updatedAt = now))
                 attendanceDao.deleteRecordsForSession(existing.id)
                 existing.id
             } else {
@@ -159,6 +173,7 @@ class AttendanceRepository @Inject constructor(
                         date = date,
                         lectureNumber = lectureNumber,
                         teacherNameSnapshot = teacherNameSnapshot,
+                        topic = cleanTopic,
                         createdAt = now,
                         updatedAt = now
                     )

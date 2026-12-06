@@ -1,12 +1,12 @@
 package com.smartattendance.app.ui.screens.sheets
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +25,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.IosShare
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -40,6 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -57,12 +60,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartattendance.app.core.DateUtils
 import com.smartattendance.app.data.local.db.dao.SavedSheetSummaryTuple
 import com.smartattendance.app.data.repository.SheetsFilter
+import com.smartattendance.app.ui.screens.export.ExportOptionsDialog
 import com.smartattendance.app.ui.theme.BlueLight
 import com.smartattendance.app.ui.theme.BluePrimary
 import com.smartattendance.app.ui.theme.StatusAbsent
@@ -83,6 +88,7 @@ fun AttendanceSheetsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showFilters by remember { mutableStateOf(false) }
+    var quickExportSheet by remember { mutableStateOf<SavedSheetSummaryTuple?>(null) }
 
     if (showFilters) {
         SheetsFilterDialog(
@@ -100,10 +106,18 @@ fun AttendanceSheetsScreen(
         )
     }
 
+    quickExportSheet?.let { sheet ->
+        ExportOptionsDialog(
+            sessionId = sheet.sessionId,
+            subjectId = sheet.subjectId,
+            onDismiss = { quickExportSheet = null }
+        )
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Attendance Sheets (${state.totalCount})") },
+                title = { Text("Sheets (${state.totalCount})") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -127,75 +141,95 @@ fun AttendanceSheetsScreen(
             )
         }
     ) { padding ->
-        when {
-            state.isLoading -> {
-                Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            OutlinedTextField(
+                value = state.filter.searchQuery,
+                onValueChange = viewModel::updateSearchQuery,
+                placeholder = { Text("Search subject, teacher, topic, date", style = MaterialTheme.typography.bodySmall) },
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                trailingIcon = if (state.filter.searchQuery.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { viewModel.updateSearchQuery("") }, modifier = Modifier.size(26.dp)) {
+                            Icon(Icons.Outlined.Clear, contentDescription = "Clear", modifier = Modifier.size(16.dp))
+                        }
+                    }
+                } else null,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodySmall,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            )
+
+            when {
+                state.isLoading -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
                 }
-            }
-            state.groupedSheets.isEmpty() -> {
-                Box(
-                    modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(
-                            modifier = Modifier.padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = if (state.filter.isActive) "No Matching Sheets" else "No Attendance Sheets Yet",
-                                style = MaterialTheme.typography.titleLarge
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = if (state.filter.isActive) {
-                                    "Try clearing or adjusting your filters."
-                                } else {
-                                    "Take attendance from Programs to see saved sheets here."
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            if (state.filter.isActive) {
-                                Spacer(modifier = Modifier.height(14.dp))
-                                Button(onClick = { viewModel.clearFilters() }) {
-                                    Text("Clear Filters")
+                state.groupedSheets.isEmpty() -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize().padding(16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                            Column(
+                                modifier = Modifier.padding(18.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = if (state.filter.isActive) "No Matching Sheets" else "No Attendance Sheets Yet",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = if (state.filter.isActive) {
+                                        "Try clearing or adjusting your filters."
+                                    } else {
+                                        "Take attendance from Programs to see saved sheets here."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                if (state.filter.isActive) {
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Button(onClick = { viewModel.clearFilters() }) {
+                                        Text("Clear Filters")
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
-            else -> {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(padding)
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    state.groupedSheets.forEach { (date, sheets) ->
-                        item(key = "header_$date") {
-                            Surface(
-                                color = BlueLight,
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
-                            ) {
-                                Text(
-                                    text = DateUtils.formatDisplayDate(date),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = BluePrimary,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                else -> {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        state.groupedSheets.forEach { (date, sheets) ->
+                            item(key = "header_$date") {
+                                Surface(
+                                    color = BlueLight,
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                                ) {
+                                    Text(
+                                        text = DateUtils.formatDisplayDate(date),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = BluePrimary,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+                            items(sheets, key = { it.sessionId }) { sheet ->
+                                SheetSummaryCard(
+                                    sheet = sheet,
+                                    onClick = { onOpenSheet(sheet.sessionId) },
+                                    onQuickExport = { quickExportSheet = sheet }
                                 )
                             }
-                        }
-                        items(sheets, key = { it.sessionId }) { sheet ->
-                            SheetSummaryCard(
-                                sheet = sheet,
-                                onClick = { onOpenSheet(sheet.sessionId) }
-                            )
                         }
                     }
                 }
@@ -207,17 +241,18 @@ fun AttendanceSheetsScreen(
 @Composable
 private fun SheetSummaryCard(
     sheet: SavedSheetSummaryTuple,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onQuickExport: () -> Unit
 ) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        shape = RoundedCornerShape(12.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -226,41 +261,65 @@ private fun SheetSummaryCard(
                 val codePrefix = if (sheet.subjectCode.isNullOrBlank()) "" else "${sheet.subjectCode} — "
                 Text(
                     text = "$codePrefix${sheet.subjectName}",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = BlueLight
-                ) {
+                Spacer(modifier = Modifier.width(6.dp))
+                Surface(shape = RoundedCornerShape(6.dp), color = BlueLight) {
                     Text(
                         text = "L${sheet.lectureNumber}",
                         color = BluePrimary,
                         fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                    )
+                }
+                IconButton(onClick = onQuickExport, modifier = Modifier.size(30.dp)) {
+                    Icon(
+                        Icons.Outlined.IosShare,
+                        contentDescription = "Quick Export",
+                        tint = BluePrimary,
+                        modifier = Modifier.size(17.dp)
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(4.dp))
             val sec = if (sheet.section.isBlank()) "" else " (${sheet.section})"
             Text(
                 text = "${sheet.programName} • Sem ${sheet.semesterNumber}$sec • ${sheet.teacherNameSnapshot}",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MiniStatusBadge("P ${sheet.presentCount}", StatusPresent, StatusPresentBg)
-                MiniStatusBadge("A ${sheet.absentCount}", StatusAbsent, StatusAbsentBg)
-                MiniStatusBadge("L ${sheet.leaveCount}", StatusLeave, StatusLeaveBg)
+            if (sheet.topic.isNotBlank()) {
+                Text(
+                    text = "Topic: ${sheet.topic}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = BluePrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "Last edited: ${DateUtils.formatDateTime(sheet.updatedAt)}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MiniStatusBadge("P ${sheet.presentCount}", StatusPresent, StatusPresentBg)
+                    MiniStatusBadge("A ${sheet.absentCount}", StatusAbsent, StatusAbsentBg)
+                    MiniStatusBadge("L ${sheet.leaveCount}", StatusLeave, StatusLeaveBg)
+                }
+                Text(
+                    text = DateUtils.formatDateTime(sheet.updatedAt),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
@@ -271,9 +330,9 @@ private fun MiniStatusBadge(text: String, fg: Color, bg: Color) {
         Text(
             text = text,
             color = fg,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
         )
     }
 }
@@ -325,9 +384,9 @@ private fun SheetsFilterDialog(
         text = {
             Column(
                 modifier = Modifier
-                    .height(380.dp)
+                    .height(360.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 FilterChipSection("Program", options.programs, draft.programName) {
                     draft = draft.copy(programName = if (draft.programName == it) null else it)

@@ -254,8 +254,8 @@ fun SetupWizardScreen(
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.surface)
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 stepTitles.forEachIndexed { index, title ->
                     val selected = state.draft.currentStep == index
@@ -321,7 +321,7 @@ fun SetupWizardScreen(
                     .weight(1f)
                     .widthIn(max = 760.dp)
                     .fillMaxWidth()
-                    .padding(16.dp)
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
                 when (state.draft.currentStep) {
                     0 -> StepProgram(

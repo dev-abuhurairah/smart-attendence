@@ -54,7 +54,8 @@ data class SavedSheetSummaryTuple(
     val updatedAt: Long,
     val presentCount: Int,
     val absentCount: Int,
-    val leaveCount: Int
+    val leaveCount: Int,
+    val topic: String = ""
 )
 
 data class SheetRecordTuple(
@@ -80,7 +81,9 @@ data class ReportRecordTuple(
     val studentId: Long,
     val rollNumber: String,
     val studentName: String,
-    val status: com.smartattendance.app.domain.model.AttendanceStatus
+    val status: com.smartattendance.app.domain.model.AttendanceStatus,
+    val topic: String = "",
+    val teacherNameSnapshot: String = ""
 )
 
 @Dao
@@ -313,11 +316,26 @@ interface SubjectDao {
 
 @Dao
 interface AttendanceDao {
+    @Query("SELECT * FROM attendance_sessions WHERE id = :sessionId LIMIT 1")
+    suspend fun getSessionById(sessionId: Long): AttendanceSessionEntity?
+
     @Query("SELECT * FROM attendance_sessions WHERE subject_id = :subjectId AND date = :date AND lecture_number = :lectureNumber LIMIT 1")
     suspend fun findSession(subjectId: Long, date: String, lectureNumber: Int): AttendanceSessionEntity?
 
+    @Query("SELECT MAX(lecture_number) FROM attendance_sessions WHERE subject_id = :subjectId AND date = :date")
+    suspend fun getMaxLectureNumber(subjectId: Long, date: String): Int?
+
     @Query("SELECT * FROM attendance_records WHERE session_id = :sessionId")
     suspend fun getRecordsForSession(sessionId: Long): List<AttendanceRecordEntity>
+
+    @Query("SELECT * FROM attendance_records WHERE session_id = :sessionId AND student_id = :studentId LIMIT 1")
+    suspend fun findRecord(sessionId: Long, studentId: Long): AttendanceRecordEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertRecord(record: AttendanceRecordEntity)
+
+    @Query("UPDATE attendance_sessions SET updated_at = :updatedAt WHERE id = :sessionId")
+    suspend fun updateSessionTimestamp(sessionId: Long, updatedAt: Long)
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertSession(session: AttendanceSessionEntity): Long
@@ -349,7 +367,8 @@ interface AttendanceDao {
                ses.updated_at AS updatedAt,
                COALESCE(SUM(CASE WHEN r.status = 'PRESENT' THEN 1 ELSE 0 END), 0) AS presentCount,
                COALESCE(SUM(CASE WHEN r.status = 'ABSENT' THEN 1 ELSE 0 END), 0) AS absentCount,
-               COALESCE(SUM(CASE WHEN r.status = 'LEAVE' THEN 1 ELSE 0 END), 0) AS leaveCount
+               COALESCE(SUM(CASE WHEN r.status = 'LEAVE' THEN 1 ELSE 0 END), 0) AS leaveCount,
+               ses.topic AS topic
         FROM attendance_sessions ses
         INNER JOIN subjects sub ON sub.id = ses.subject_id
         INNER JOIN semesters sem ON sem.id = sub.semester_id
@@ -379,7 +398,8 @@ interface AttendanceDao {
                ses.updated_at AS updatedAt,
                COALESCE(SUM(CASE WHEN r.status = 'PRESENT' THEN 1 ELSE 0 END), 0) AS presentCount,
                COALESCE(SUM(CASE WHEN r.status = 'ABSENT' THEN 1 ELSE 0 END), 0) AS absentCount,
-               COALESCE(SUM(CASE WHEN r.status = 'LEAVE' THEN 1 ELSE 0 END), 0) AS leaveCount
+               COALESCE(SUM(CASE WHEN r.status = 'LEAVE' THEN 1 ELSE 0 END), 0) AS leaveCount,
+               ses.topic AS topic
         FROM attendance_sessions ses
         INNER JOIN subjects sub ON sub.id = ses.subject_id
         INNER JOIN semesters sem ON sem.id = sub.semester_id
@@ -443,7 +463,9 @@ interface AttendanceDao {
                st.id AS studentId,
                st.roll_number AS rollNumber,
                st.name AS studentName,
-               r.status AS status
+               r.status AS status,
+               ses.topic AS topic,
+               ses.teacher_name_snapshot AS teacherNameSnapshot
         FROM attendance_records r
         INNER JOIN attendance_sessions ses ON ses.id = r.session_id
         INNER JOIN subjects sub ON sub.id = ses.subject_id

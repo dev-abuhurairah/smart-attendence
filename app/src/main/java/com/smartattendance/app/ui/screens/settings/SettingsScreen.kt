@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +23,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -66,6 +68,7 @@ import com.smartattendance.app.ui.theme.StatusPresentBg
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenCopySemester: () -> Unit,
+    onOpenManageCatalog: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -101,7 +104,7 @@ fun SettingsScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Important: Because Smart Attendance is 100% offline, a forgotten PIN cannot be recovered. If forgotten, you must unlock with fingerprint (if enabled) or clear app data and restore from a backup.",
+                        "Important: Because Smart Attendance is 100% offline, a forgotten PIN cannot be recovered. If forgotten, unlock with fingerprint (if enabled) or clear app data and restore from a backup.",
                         style = MaterialTheme.typography.bodySmall,
                         color = StatusAbsent
                     )
@@ -195,21 +198,21 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             state.errorMessage?.let { msg ->
-                Surface(color = StatusAbsentBg, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(msg, color = StatusAbsent, modifier = Modifier.weight(1f))
+                Surface(color = StatusAbsentBg, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(modifier = Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(msg, color = StatusAbsent, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                         TextButton(onClick = { viewModel.clearMessages() }) { Text("OK") }
                     }
                 }
             }
             state.statusMessage?.let { msg ->
-                Surface(color = StatusPresentBg, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(msg, color = StatusPresent, modifier = Modifier.weight(1f))
+                Surface(color = StatusPresentBg, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(modifier = Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(msg, color = StatusPresent, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                         TextButton(onClick = { viewModel.clearMessages() }) { Text("OK") }
                     }
                 }
@@ -219,42 +222,54 @@ fun SettingsScreen(
             }
 
             // Institute Profile
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Institute Profile", style = MaterialTheme.typography.titleMedium)
-                    OutlinedTextField(
-                        value = instituteInput,
-                        onValueChange = { instituteInput = it },
-                        label = { Text("Institute Name") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Button(
-                        onClick = { viewModel.updateInstituteName(instituteInput) },
-                        colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)
-                    ) { Text("Save Name") }
-                    HorizontalDivider()
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Institute Profile", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = instituteInput,
+                            onValueChange = { instituteInput = it },
+                            label = { Text("Institute Name") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            onClick = { viewModel.updateInstituteName(instituteInput) },
+                            modifier = Modifier.height(42.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)
+                        ) { Text("Save") }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { logoPicker.launch(arrayOf("image/*")) }) {
-                            Text(if (settings.logoPath == null) "Set Logo" else "Change Logo")
+                        OutlinedButton(
+                            onClick = { logoPicker.launch(arrayOf("image/*")) },
+                            modifier = Modifier.height(36.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp)
+                        ) {
+                            Text(if (settings.logoPath == null) "Set Logo" else "Change Logo", style = MaterialTheme.typography.labelMedium)
                         }
                         if (settings.logoPath != null) {
-                            OutlinedButton(onClick = { viewModel.clearLogo() }) { Text("Remove Logo") }
+                            OutlinedButton(
+                                onClick = { viewModel.clearLogo() },
+                                modifier = Modifier.height(36.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp)
+                            ) {
+                                Text("Remove Logo", style = MaterialTheme.typography.labelMedium)
+                            }
                         }
                     }
                 }
             }
 
-            // Theme & Attendance Rules
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Appearance & Attendance Rules", style = MaterialTheme.typography.titleMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Appearance & Attendance Rules
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Appearance & Attendance Rules", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         ThemeMode.entries.forEach { mode ->
                             FilterChip(
                                 selected = settings.themeMode == mode,
                                 onClick = { viewModel.updateThemeMode(mode) },
-                                label = { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) }
+                                label = { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelSmall) }
                             )
                         }
                     }
@@ -267,49 +282,69 @@ fun SettingsScreen(
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
-                        Button(onClick = {
-                            thresholdInput.toIntOrNull()?.let { viewModel.updateThreshold(it) }
-                        }) { Text("Set") }
+                        Button(
+                            onClick = { thresholdInput.toIntOrNull()?.let { viewModel.updateThreshold(it) } },
+                            modifier = Modifier.height(42.dp)
+                        ) { Text("Set") }
                     }
-                    Text("Leave Formula", style = MaterialTheme.typography.labelLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Leave Formula", style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(
                             selected = settings.leaveRule == LeaveRule.INCLUDE_LEAVE,
                             onClick = { viewModel.updateLeaveRule(LeaveRule.INCLUDE_LEAVE) },
-                            label = { Text("P / (P+A+L)") }
+                            label = { Text("P / (P+A+L)", style = MaterialTheme.typography.labelSmall) }
                         )
                         FilterChip(
                             selected = settings.leaveRule == LeaveRule.EXCLUDE_LEAVE,
                             onClick = { viewModel.updateLeaveRule(LeaveRule.EXCLUDE_LEAVE) },
-                            label = { Text("P / (P+A)") }
+                            label = { Text("P / (P+A)", style = MaterialTheme.typography.labelSmall) }
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Auto-Suggest Next Lecture #", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text("Pre-fills next lecture number when taking attendance", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = settings.autoNextLecture,
+                            onCheckedChange = { viewModel.updateAutoNextLecture(it) }
                         )
                     }
                 }
             }
 
             // App Lock
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("App Lock", style = MaterialTheme.typography.titleMedium)
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("App Lock", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("PIN Lock", fontWeight = FontWeight.Medium)
+                            Text("PIN Lock", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                             Text(
-                                if (settings.appLockEnabled) "Enabled (4–6 digit salted PBKDF2 hash)" else "Disabled",
-                                style = MaterialTheme.typography.bodySmall
+                                if (settings.appLockEnabled) "Enabled (PBKDF2 salted hash)" else "Disabled",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         if (settings.appLockEnabled) {
-                            OutlinedButton(onClick = { viewModel.disablePin() }) { Text("Disable") }
+                            OutlinedButton(
+                                onClick = { viewModel.disablePin() },
+                                modifier = Modifier.height(36.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp)
+                            ) { Text("Disable", style = MaterialTheme.typography.labelMedium) }
                             Spacer(modifier = Modifier.width(6.dp))
                         }
-                        Button(onClick = { showPinDialog = true }) {
-                            Text(if (settings.appLockEnabled) "Change" else "Set PIN")
+                        Button(
+                            onClick = { showPinDialog = true },
+                            modifier = Modifier.height(36.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp)
+                        ) {
+                            Text(if (settings.appLockEnabled) "Change" else "Set PIN", style = MaterialTheme.typography.labelMedium)
                         }
                     }
                     if (settings.appLockEnabled) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                            Text("Fingerprint Unlock", modifier = Modifier.weight(1f))
+                            Text("Fingerprint Unlock", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                             Switch(
                                 checked = settings.biometricEnabled,
                                 onCheckedChange = { viewModel.setBiometricEnabled(it) }
@@ -319,29 +354,47 @@ fun SettingsScreen(
                 }
             }
 
-            // Backup & Restore + Copy Semester
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Data & Semesters", style = MaterialTheme.typography.titleMedium)
+            // Backup & Restore + Data Tools
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Data, Backups & Semesters", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     val lastBackup = if (settings.lastBackupTimestamp == 0L) "Never" else DateUtils.formatDateTime(settings.lastBackupTimestamp)
-                    Text("Last Backup: $lastBackup", style = MaterialTheme.typography.bodySmall)
+                    Text("Last Backup: $lastBackup", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                    Text("Backup Reminder", style = MaterialTheme.typography.labelMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(7 to "7d", 14 to "14d", 30 to "30d", 0 to "Off").forEach { (days, lbl) ->
+                            FilterChip(
+                                selected = settings.backupReminderDays == days,
+                                onClick = { viewModel.updateBackupReminderDays(days) },
+                                label = { Text(lbl, style = MaterialTheme.typography.labelSmall) }
+                            )
+                        }
+                    }
+
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         Button(
                             onClick = { showBackupWarning = true },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).height(40.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)
-                        ) { Text("Backup (.zip)") }
+                        ) { Text("Backup (.zip)", style = MaterialTheme.typography.labelMedium) }
                         OutlinedButton(
                             onClick = { openRestoreLauncher.launch(arrayOf("application/zip")) },
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Restore") }
+                            modifier = Modifier.weight(1f).height(40.dp)
+                        ) { Text("Restore", style = MaterialTheme.typography.labelMedium) }
                     }
                     HorizontalDivider()
-                    OutlinedButton(
-                        onClick = onOpenCopySemester,
-                        modifier = Modifier.fillMaxWidth().height(48.dp)
-                    ) {
-                        Text("Copy Students to Next Semester")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = onOpenManageCatalog,
+                            modifier = Modifier.weight(1f).height(40.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp)
+                        ) { Text("Edit / Manage Data", style = MaterialTheme.typography.labelMedium) }
+                        OutlinedButton(
+                            onClick = onOpenCopySemester,
+                            modifier = Modifier.weight(1f).height(40.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp)
+                        ) { Text("Copy Semester", style = MaterialTheme.typography.labelMedium) }
                     }
                 }
             }

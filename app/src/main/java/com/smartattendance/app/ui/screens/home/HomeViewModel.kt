@@ -16,9 +16,10 @@ import javax.inject.Inject
 
 data class HomeUiState(
     val instituteName: String = "My Institute",
-    val todayFormatted: String = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, dd MMM yyyy")),
+    val todayFormatted: String = LocalDate.now().format(DateTimeFormatter.ofPattern("EEE, dd MMM yyyy")),
     val activeProgramCount: Int = 0,
     val activeStudentCount: Int = 0,
+    val backupReminderDays: Int = 14,
     val showBackupReminder: Boolean = false,
     val isLoading: Boolean = true
 )
@@ -30,20 +31,23 @@ class HomeViewModel @Inject constructor(
 ) : ViewModel() {
 
     companion object {
-        private const val FOURTEEN_DAYS_MS = 14L * 24L * 60L * 60L * 1000L
+        private const val ONE_DAY_MS = 24L * 60L * 60L * 1000L
     }
 
     val uiState: StateFlow<HomeUiState> = homeRepository.observeHomeSummary()
         .map { summary ->
+            val days = summary.settings.backupReminderDays
+            val intervalMs = days * ONE_DAY_MS
             val now = System.currentTimeMillis()
-            val backupDue = (now - summary.settings.lastBackupTimestamp) > FOURTEEN_DAYS_MS
-            val notRecentlyDismissed = (now - summary.settings.backupReminderDismissedAt) > FOURTEEN_DAYS_MS
+            val backupDue = days > 0 && (now - summary.settings.lastBackupTimestamp) > intervalMs
+            val notRecentlyDismissed = (now - summary.settings.backupReminderDismissedAt) > intervalMs
             val hasData = summary.activeProgramCount > 0 || summary.activeStudentCount > 0
             HomeUiState(
                 instituteName = summary.instituteName,
-                todayFormatted = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, dd MMM yyyy")),
+                todayFormatted = LocalDate.now().format(DateTimeFormatter.ofPattern("EEE, dd MMM yyyy")),
                 activeProgramCount = summary.activeProgramCount,
                 activeStudentCount = summary.activeStudentCount,
+                backupReminderDays = days,
                 showBackupReminder = hasData && backupDue && notRecentlyDismissed,
                 isLoading = false
             )
