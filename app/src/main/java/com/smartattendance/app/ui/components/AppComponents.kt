@@ -66,7 +66,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.smartattendance.app.ui.theme.AppTheme
-import com.smartattendance.app.ui.theme.BluePrimary
+import com.smartattendance.app.ui.theme.BlackPrimary
 import kotlinx.coroutines.launch
 
 /**
@@ -166,7 +166,7 @@ fun AppTopBar(
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val isDark = AppTheme.colors.isDark
-    val container = if (isDark) Color(0xFF0F172A) else BluePrimary
+    val container = if (isDark) Color(0xFF141416) else BlackPrimary
     TopAppBar(
         title = {
             Column {

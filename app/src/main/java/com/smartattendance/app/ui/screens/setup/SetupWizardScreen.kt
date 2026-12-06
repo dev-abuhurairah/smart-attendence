@@ -87,8 +87,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartattendance.app.ui.components.AnimatedFeedbackBanner
 import com.smartattendance.app.ui.components.AppTopBar
-import com.smartattendance.app.ui.theme.BlueLight
-import com.smartattendance.app.ui.theme.BluePrimary
+import com.smartattendance.app.ui.theme.AppTheme
 import com.smartattendance.app.ui.theme.StatusAbsent
 import com.smartattendance.app.ui.theme.StatusAbsentBg
 import com.smartattendance.app.ui.theme.StatusPresent
@@ -257,8 +256,8 @@ fun SetupWizardScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(3.dp),
-                color = BluePrimary,
-                trackColor = BlueLight
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = AppTheme.colors.primaryTint
             )
 
             // Stepper Bar
@@ -386,8 +385,7 @@ fun SetupWizardScreen(
                     if (state.draft.currentStep < 5) {
                         Button(
                             onClick = { viewModel.nextStep() },
-                            modifier = Modifier.height(48.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)
+                            modifier = Modifier.height(48.dp)
                         ) {
                             Text(if (state.draft.currentStep == 1) "Next (or Import)" else "Next")
                         }
@@ -395,8 +393,7 @@ fun SetupWizardScreen(
                         Button(
                             onClick = { viewModel.saveAll() },
                             enabled = !state.isBusy,
-                            modifier = Modifier.height(48.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)
+                            modifier = Modifier.height(48.dp)
                         ) {
                             Text("Save Everything")
                         }
@@ -560,16 +557,16 @@ private fun StepStudents(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape)
-                    .background(BluePrimary)
+                    .background(MaterialTheme.colorScheme.primary)
             ) {
-                Icon(Icons.Outlined.Add, contentDescription = "Add Student", tint = Color.White)
+                Icon(Icons.Outlined.Add, contentDescription = "Add Student", tint = MaterialTheme.colorScheme.onPrimary)
             }
         }
         Spacer(modifier = Modifier.height(12.dp))
         if (students.isEmpty()) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = BlueLight)
+                colors = CardDefaults.cardColors(containerColor = AppTheme.colors.primaryTint)
             ) {
                 Text(
                     "No students added yet. Enter above, use Bulk Paste, or import from Excel/CSV in Step 3.",
@@ -588,7 +585,7 @@ private fun StepStudents(
                             Text(
                                 text = st.rollNumber,
                                 fontWeight = FontWeight.Bold,
-                                color = BluePrimary,
+                                color = AppTheme.colors.primaryText,
                                 modifier = Modifier.widthIn(min = 72.dp)
                             )
                             Spacer(modifier = Modifier.width(12.dp))
@@ -628,8 +625,7 @@ private fun StepImport(
         )
         Button(
             onClick = onPickFile,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)
+            modifier = Modifier.fillMaxWidth().height(52.dp)
         ) {
             Icon(Icons.Outlined.UploadFile, contentDescription = null)
             Spacer(modifier = Modifier.width(8.dp))
@@ -893,8 +889,7 @@ private fun StepReview(
         Button(
             onClick = onSaveAll,
             enabled = !state.isBusy,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)
+            modifier = Modifier.fillMaxWidth().height(52.dp)
         ) {
             Text("Confirm & Save All")
         }

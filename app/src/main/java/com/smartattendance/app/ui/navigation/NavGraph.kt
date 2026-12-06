@@ -44,7 +44,7 @@ import com.smartattendance.app.ui.screens.setup.ManageCatalogScreen
 import com.smartattendance.app.ui.screens.setup.SetupWizardScreen
 import com.smartattendance.app.ui.screens.sheets.AttendanceSheetsScreen
 import com.smartattendance.app.ui.screens.sheets.SheetDetailScreen
-import com.smartattendance.app.ui.theme.BluePrimary
+import com.smartattendance.app.ui.theme.BlackPrimary
 
 object Routes {
     const val HOME = "home"
@@ -242,7 +242,7 @@ private fun PhasePlaceholderScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = BluePrimary,
+                    containerColor = BlackPrimary,
                     titleContentColor = Color.White,
                     navigationIconContentColor = Color.White
                 )

@@ -29,8 +29,8 @@ data class AppSemanticColors(
 
 private val LightSemanticColors = AppSemanticColors(
     isDark = false,
-    primaryTint = BlueLight,
-    primaryText = BluePrimary,
+    primaryTint = GrayTintLight,
+    primaryText = BlackPrimary,
     mutedSurface = MutedSurfaceLight,
     borderSubtle = BorderLight,
     present = StatusPresent,
@@ -43,10 +43,10 @@ private val LightSemanticColors = AppSemanticColors(
 
 private val DarkSemanticColors = AppSemanticColors(
     isDark = true,
-    primaryTint = Color(0xFF172554),
-    primaryText = Color(0xFF60A5FA),
-    mutedSurface = DarkBlueCard,
-    borderSubtle = Color(0xFF283548),
+    primaryTint = DarkBlackCard,
+    primaryText = TextPrimaryDark,
+    mutedSurface = DarkBlackCard,
+    borderSubtle = DarkBlackBorder,
     present = StatusPresentDark,
     presentBg = StatusPresentBgDark,
     absent = StatusAbsentDark,
@@ -65,14 +65,14 @@ object AppTheme {
 }
 
 private val LightColorScheme = lightColorScheme(
-    primary = BluePrimary,
+    primary = BlackPrimary,
     onPrimary = Color.White,
-    primaryContainer = BlueLight,
-    onPrimaryContainer = BlueDark,
-    secondary = BlueAccent,
+    primaryContainer = GrayTintLight,
+    onPrimaryContainer = BlackDeep,
+    secondary = ZincAccent,
     onSecondary = Color.White,
-    secondaryContainer = BlueLight,
-    onSecondaryContainer = BlueDark,
+    secondaryContainer = GrayTintLight,
+    onSecondaryContainer = BlackPrimary,
     background = SoftSurface,
     onBackground = TextPrimaryLight,
     surface = CardWhite,
@@ -86,22 +86,22 @@ private val LightColorScheme = lightColorScheme(
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Color(0xFF3B82F6),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFF172554),
-    onPrimaryContainer = Color(0xFFDBEAFE),
-    secondary = Color(0xFF60A5FA),
-    onSecondary = Color(0xFF041C3D),
-    secondaryContainer = DarkBlueCard,
+    primary = TextPrimaryDark,
+    onPrimary = DarkBlackBackground,
+    primaryContainer = DarkBlackCard,
+    onPrimaryContainer = TextPrimaryDark,
+    secondary = Color(0xFFD4D4D8),
+    onSecondary = DarkBlackBackground,
+    secondaryContainer = DarkBlackCard,
     onSecondaryContainer = TextPrimaryDark,
-    background = DarkBlueBackground,
+    background = DarkBlackBackground,
     onBackground = TextPrimaryDark,
-    surface = DarkBlueSurface,
+    surface = DarkBlackSurface,
     onSurface = TextPrimaryDark,
-    surfaceVariant = DarkBlueCard,
+    surfaceVariant = DarkBlackCard,
     onSurfaceVariant = TextSecondaryDark,
-    outline = DarkBlueBorder,
-    outlineVariant = Color(0xFF283548),
+    outline = DarkBlackBorder,
+    outlineVariant = DarkBlackBorder,
     error = StatusAbsentDark,
     onError = Color(0xFF450A0A)
 )

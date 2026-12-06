@@ -69,7 +69,6 @@ import com.smartattendance.app.ui.components.CompactSearchBar
 import com.smartattendance.app.ui.screens.export.ExportOptionsDialog
 import com.smartattendance.app.ui.theme.AppSemanticColors
 import com.smartattendance.app.ui.theme.AppTheme
-import com.smartattendance.app.ui.theme.BluePrimary
 import com.smartattendance.app.ui.theme.StatusAbsent
 import com.smartattendance.app.ui.theme.StatusAbsentBg
 import com.smartattendance.app.ui.theme.StatusLeave

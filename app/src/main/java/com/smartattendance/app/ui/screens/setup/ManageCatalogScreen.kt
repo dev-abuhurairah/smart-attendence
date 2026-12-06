@@ -80,7 +80,6 @@ import com.smartattendance.app.ui.components.AnimatedFeedbackBanner
 import com.smartattendance.app.ui.components.AppTopBar
 import com.smartattendance.app.ui.components.CompactSearchBar
 import com.smartattendance.app.ui.theme.AppTheme
-import com.smartattendance.app.ui.theme.BluePrimary
 import com.smartattendance.app.ui.theme.StatusAbsent
 
 private val catalogTabs = listOf("Programs", "Semesters", "Students", "Teachers", "Subjects")
@@ -174,9 +173,7 @@ fun ManageCatalogScreen(
             },
             confirmButton = {
                 Button(
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isSecondWarning) StatusAbsent else BluePrimary
-                    ),
+                    colors = if (isSecondWarning) ButtonDefaults.buttonColors(containerColor = StatusAbsent) else ButtonDefaults.buttonColors(),
                     onClick = {
                         when (target) {
                             is PendingDelete.Program -> viewModel.deleteProgram(target.id)
@@ -648,8 +645,8 @@ fun ManageCatalogScreen(
                         }
                     }
                 },
-                containerColor = BluePrimary,
-                contentColor = Color.White
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
                 Icon(Icons.Outlined.Add, contentDescription = "Add")
             }

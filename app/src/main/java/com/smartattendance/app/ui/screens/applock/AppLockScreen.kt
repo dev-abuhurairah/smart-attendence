@@ -55,8 +55,8 @@ import com.smartattendance.app.data.local.prefs.AppSettings
 import com.smartattendance.app.data.local.prefs.SettingsDataStore
 import com.smartattendance.app.security.PinHasher
 import com.smartattendance.app.ui.components.AnimatedEntrance
-import com.smartattendance.app.ui.theme.BlueLight
-import com.smartattendance.app.ui.theme.BluePrimary
+import com.smartattendance.app.ui.theme.AppTheme
+import com.smartattendance.app.ui.theme.BlackDeep
 import com.smartattendance.app.ui.theme.StatusAbsent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -127,10 +127,12 @@ fun AppLockScreen(
         if (canUseBiometric) triggerBiometric()
     }
 
+    val colors = AppTheme.colors
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(BluePrimary)
+            .background(BlackDeep)
             .padding(24.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -150,10 +152,10 @@ fun AppLockScreen(
                     modifier = Modifier
                         .size(64.dp)
                         .clip(CircleShape)
-                        .background(BlueLight),
+                        .background(colors.primaryTint),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Outlined.Lock, contentDescription = null, tint = BluePrimary, modifier = Modifier.size(32.dp))
+                    Icon(Icons.Outlined.Lock, contentDescription = null, tint = colors.primaryText, modifier = Modifier.size(32.dp))
                 }
                 Text("Smart Attendance Locked", style = MaterialTheme.typography.titleLarge)
                 Text(
@@ -216,13 +218,12 @@ fun AppLockScreen(
                         }
                     },
                     enabled = !inCooldown && !isVerifying,
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
                 ) {
                     if (isVerifying) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(18.dp),
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onPrimary,
                             strokeWidth = 2.dp
                         )
                     } else {

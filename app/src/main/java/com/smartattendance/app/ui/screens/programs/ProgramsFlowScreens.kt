@@ -73,7 +73,6 @@ import com.smartattendance.app.core.DateUtils
 import com.smartattendance.app.data.local.db.dao.SubjectWithTeacherTuple
 import com.smartattendance.app.ui.components.AppTopBar
 import com.smartattendance.app.ui.theme.AppTheme
-import com.smartattendance.app.ui.theme.BluePrimary
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -512,8 +511,7 @@ private fun SessionSetupDialog(
         confirmButton = {
             Button(
                 onClick = { onConfirm(selectedDate, lectureNum) },
-                enabled = lectureNum > 0 && !DateUtils.isFutureIsoDate(selectedDate),
-                colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)
+                enabled = lectureNum > 0 && !DateUtils.isFutureIsoDate(selectedDate)
             ) {
                 Text(if (existsWarning) "Edit Attendance" else "Start Marking")
             }
@@ -557,10 +555,7 @@ private fun EmptyStateCard(
                 )
                 if (actionLabel != null) {
                     Spacer(modifier = Modifier.height(12.dp))
-                    Button(
-                        onClick = onAction,
-                        colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)
-                    ) {
+                    Button(onClick = onAction) {
                         Text(actionLabel)
                     }
                 }

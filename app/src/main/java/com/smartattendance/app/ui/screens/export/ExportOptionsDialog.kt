@@ -38,7 +38,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartattendance.app.export.ExportFormat
 import com.smartattendance.app.export.ExportMode
-import com.smartattendance.app.ui.theme.BluePrimary
 import com.smartattendance.app.ui.theme.StatusAbsent
 import com.smartattendance.app.ui.theme.StatusAbsentBg
 import com.smartattendance.app.ui.theme.StatusLeave
@@ -103,8 +102,7 @@ fun ExportOptionsDialog(
                     onClick = {
                         showUpdateWarning = false
                         viewModel.updateExistingRegister(sessionId, subjectId)
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)
+                    }
                 ) { Text("Update File") }
             },
             dismissButton = {
@@ -192,8 +190,7 @@ fun ExportOptionsDialog(
                     Button(
                         onClick = { showUpdateWarning = true },
                         enabled = !state.isExporting,
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Update Existing File")
                     }
@@ -208,8 +205,7 @@ fun ExportOptionsDialog(
                 Button(
                     onClick = { viewModel.prepareExportForSaveAsNew(sessionId, subjectId) },
                     enabled = !state.isExporting,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         if (state.selectedFormat == ExportFormat.PNG) "Save PNG Pages to Folder"

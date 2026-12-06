@@ -85,8 +85,6 @@ import com.smartattendance.app.ui.components.AnimatedFeedbackBanner
 import com.smartattendance.app.ui.components.AppTopBar
 import com.smartattendance.app.ui.components.CompactSearchBar
 import com.smartattendance.app.ui.theme.AppTheme
-import com.smartattendance.app.ui.theme.BlueLight
-import com.smartattendance.app.ui.theme.BluePrimary
 import com.smartattendance.app.ui.theme.StatusAbsent
 import com.smartattendance.app.ui.theme.StatusAbsentBg
 import com.smartattendance.app.ui.theme.StatusLeave
@@ -148,8 +146,7 @@ fun ReportsScreen(
                                 showExportMenu = false
                                 viewModel.exportCurrentReport(fmt)
                             },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Export as ${fmt.label}")
                         }
@@ -505,8 +502,7 @@ private fun AnalyticsTab(
                         Button(
                             onClick = onExportClick,
                             modifier = Modifier.height(34.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)
+                            contentPadding = PaddingValues(horizontal = 12.dp)
                         ) {
                             Text("Export", style = MaterialTheme.typography.labelMedium)
                         }
@@ -602,6 +598,7 @@ private fun StudentDrillDownDialog(
     detail: StudentDrillDown,
     onDismiss: () -> Unit
 ) {
+    val colors = AppTheme.colors
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -610,7 +607,7 @@ private fun StudentDrillDownDialog(
                 Text(
                     "${detail.programAndSemester} • Overall ${detail.overallPercentageLabel}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (detail.isLowAttendance) StatusAbsent else StatusPresent,
+                    color = if (detail.isLowAttendance) colors.absent else colors.present,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -621,11 +618,11 @@ private fun StudentDrillDownDialog(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 item {
-                    Text("Subject Breakdown", style = MaterialTheme.typography.labelLarge, color = BluePrimary)
+                    Text("Subject Breakdown", style = MaterialTheme.typography.labelLarge, color = colors.primaryText)
                 }
                 items(detail.subjects) { sub ->
                     Surface(
-                        color = if (sub.isLowAttendance) StatusAbsentBg else BlueLight.copy(alpha = 0.6f),
+                        color = if (sub.isLowAttendance) colors.absentBg else colors.primaryTint,
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -641,20 +638,20 @@ private fun StudentDrillDownDialog(
                                 sub.percentageLabel,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = if (sub.isLowAttendance) StatusAbsent else StatusPresent
+                                color = if (sub.isLowAttendance) colors.absent else colors.present
                             )
                         }
                     }
                 }
                 item {
                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                    Text("Lecture Timeline (${detail.timeline.size})", style = MaterialTheme.typography.labelLarge, color = BluePrimary)
+                    Text("Lecture Timeline (${detail.timeline.size})", style = MaterialTheme.typography.labelLarge, color = colors.primaryText)
                 }
                 items(detail.timeline) { entry ->
                     val (fg, bg) = when (entry.status) {
-                        AttendanceStatus.PRESENT -> StatusPresent to StatusPresentBg
-                        AttendanceStatus.ABSENT -> StatusAbsent to StatusAbsentBg
-                        AttendanceStatus.LEAVE -> StatusLeave to StatusLeaveBg
+                        AttendanceStatus.PRESENT -> colors.present to colors.presentBg
+                        AttendanceStatus.ABSENT -> colors.absent to colors.absentBg
+                        AttendanceStatus.LEAVE -> colors.leave to colors.leaveBg
                     }
                     Row(
                         modifier = Modifier

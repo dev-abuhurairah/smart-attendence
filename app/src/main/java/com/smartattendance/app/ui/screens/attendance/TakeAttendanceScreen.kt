@@ -71,7 +71,6 @@ import com.smartattendance.app.ui.components.CompactSearchBar
 import com.smartattendance.app.ui.screens.export.ExportOptionsDialog
 import com.smartattendance.app.ui.theme.AppSemanticColors
 import com.smartattendance.app.ui.theme.AppTheme
-import com.smartattendance.app.ui.theme.BluePrimary
 
 @Composable
 fun TakeAttendanceScreen(
@@ -110,10 +109,7 @@ fun TakeAttendanceScreen(
                 }
             },
             confirmButton = {
-                Button(
-                    onClick = { viewModel.confirmSave() },
-                    colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)
-                ) {
+                Button(onClick = { viewModel.confirmSave() }) {
                     Text("Save Attendance")
                 }
             },
@@ -141,10 +137,7 @@ fun TakeAttendanceScreen(
                 title = { Text("Attendance Saved") },
                 text = { Text("Attendance saved. Export or share it now?") },
                 confirmButton = {
-                    Button(
-                        onClick = { showExportDialog = true },
-                        colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)
-                    ) { Text("Export / Share") }
+                    Button(onClick = { showExportDialog = true }) { Text("Export / Share") }
                 },
                 dismissButton = {
                     TextButton(onClick = onSavedDone) { Text("Done") }
@@ -214,10 +207,6 @@ fun TakeAttendanceScreen(
                             Button(
                                 onClick = { viewModel.requestSave() },
                                 shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = BluePrimary,
-                                    contentColor = Color.White
-                                ),
                                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
                             ) {
                                 Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(17.dp))

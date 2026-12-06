@@ -64,7 +64,6 @@ import com.smartattendance.app.ui.components.CompactSearchBar
 import com.smartattendance.app.ui.screens.export.ExportOptionsDialog
 import com.smartattendance.app.ui.theme.AppSemanticColors
 import com.smartattendance.app.ui.theme.AppTheme
-import com.smartattendance.app.ui.theme.BluePrimary
 import java.time.Instant
 import java.time.ZoneOffset
 
@@ -410,10 +409,7 @@ private fun SheetsFilterDialog(
             }
         },
         confirmButton = {
-            Button(
-                onClick = { onApply(draft) },
-                colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)
-            ) { Text("Apply") }
+            Button(onClick = { onApply(draft) }) { Text("Apply") }
         },
         dismissButton = {
             Row {

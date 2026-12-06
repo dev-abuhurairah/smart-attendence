@@ -57,7 +57,6 @@ import com.smartattendance.app.domain.model.ThemeMode
 import com.smartattendance.app.ui.components.AnimatedFeedbackBanner
 import com.smartattendance.app.ui.components.AppTopBar
 import com.smartattendance.app.ui.theme.AppTheme
-import com.smartattendance.app.ui.theme.BluePrimary
 import com.smartattendance.app.ui.theme.StatusAbsent
 
 @Composable
@@ -121,8 +120,7 @@ fun SettingsScreen(
                         viewModel.setPin(pin)
                         showPinDialog = false
                     },
-                    enabled = pin.length in 4..6,
-                    colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)
+                    enabled = pin.length in 4..6
                 ) { Text("Save PIN") }
             },
             dismissButton = {
@@ -141,8 +139,7 @@ fun SettingsScreen(
                     onClick = {
                         showBackupWarning = false
                         createBackupLauncher.launch("smart_attendance_backup_${DateUtils.todayIso()}.zip")
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)
+                    }
                 ) { Text("Create Backup") }
             },
             dismissButton = {
@@ -222,8 +219,7 @@ fun SettingsScreen(
                         )
                         Button(
                             onClick = { viewModel.updateInstituteName(instituteInput) },
-                            modifier = Modifier.height(42.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)
+                            modifier = Modifier.height(42.dp)
                         ) { Text("Save") }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -388,8 +384,7 @@ fun SettingsScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         Button(
                             onClick = { showBackupWarning = true },
-                            modifier = Modifier.weight(1f).height(40.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)
+                            modifier = Modifier.weight(1f).height(40.dp)
                         ) { Text("Backup (.zip)", style = MaterialTheme.typography.labelMedium) }
                         OutlinedButton(
                             onClick = { openRestoreLauncher.launch(arrayOf("application/zip")) },

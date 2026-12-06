@@ -74,9 +74,9 @@ import com.smartattendance.app.BuildConfig
 import com.smartattendance.app.ui.components.AnimatedCounter
 import com.smartattendance.app.ui.components.rememberPressScale
 import com.smartattendance.app.ui.theme.AppTheme
-import com.smartattendance.app.ui.theme.BlueAccent
-import com.smartattendance.app.ui.theme.BlueDark
-import com.smartattendance.app.ui.theme.BluePrimary
+import com.smartattendance.app.ui.theme.BlackDeep
+import com.smartattendance.app.ui.theme.BlackPrimary
+import com.smartattendance.app.ui.theme.ZincAccent
 
 @Composable
 fun HomeScreen(
@@ -176,22 +176,26 @@ fun HomeScreen(
                     }
                 }
 
-                // Hero Brand Card
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(
-                            brush = Brush.linearGradient(
-                                colors = if (colors.isDark) {
-                                    listOf(Color(0xFF172554), Color(0xFF1D4ED8), Color(0xFF2563EB))
-                                } else {
-                                    listOf(BlueDark, BluePrimary, BlueAccent)
-                                }
-                            )
-                        )
-                        .padding(18.dp)
+                // Hero Brand Card (Monochrome White / Black)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    border = if (colors.isDark) BorderStroke(1.dp, colors.borderSubtle) else null
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                brush = Brush.linearGradient(
+                                    colors = if (colors.isDark) {
+                                        listOf(Color(0xFF18181B), Color(0xFF27272A))
+                                    } else {
+                                        listOf(BlackDeep, BlackPrimary, ZincAccent)
+                                    }
+                                )
+                            )
+                            .padding(18.dp)
+                    ) {
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -252,7 +256,7 @@ fun HomeScreen(
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = Color.White,
-                                    contentColor = BlueDark
+                                    contentColor = BlackPrimary
                                 ),
                                 contentPadding = PaddingValues(horizontal = 14.dp)
                             ) {
@@ -309,6 +313,7 @@ fun HomeScreen(
                                 }
                             }
                         }
+                    }
                     }
                 }
 
@@ -389,16 +394,16 @@ fun HomeScreen(
                                 title = "Reports",
                                 subtitle = "Stats & exports",
                                 icon = Icons.Outlined.Assessment,
-                                tint = colors.present,
-                                bg = colors.presentBg,
+                                tint = colors.primaryText,
+                                bg = colors.primaryTint,
                                 onClick = onNavigateToReports
                             ),
                             HomeMenuItem(
                                 title = "Manage Data",
                                 subtitle = "Edit & archive",
                                 icon = Icons.Outlined.EditNote,
-                                tint = colors.leave,
-                                bg = colors.leaveBg,
+                                tint = colors.primaryText,
+                                bg = colors.primaryTint,
                                 onClick = onNavigateToManageCatalog
                             )
                         )
@@ -517,8 +522,8 @@ private fun DeveloperFooterBar(modifier: Modifier = Modifier) {
                         scaleY = scale
                     },
                     shape = RoundedCornerShape(50),
-                    color = colors.presentBg,
-                    border = BorderStroke(1.dp, colors.present.copy(alpha = 0.25f))
+                    color = colors.primaryTint,
+                    border = BorderStroke(1.dp, colors.borderSubtle)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -528,13 +533,13 @@ private fun DeveloperFooterBar(modifier: Modifier = Modifier) {
                         Icon(
                             imageVector = Icons.Outlined.Chat,
                             contentDescription = "WhatsApp Feedback",
-                            tint = colors.present,
+                            tint = colors.primaryText,
                             modifier = Modifier.size(13.dp)
                         )
                         Text(
                             text = "Feedback",
                             style = MaterialTheme.typography.labelSmall,
-                            color = colors.present,
+                            color = colors.primaryText,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
