@@ -2,12 +2,16 @@ package com.smartattendance.app.ui.screens.applock
 
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,6 +26,7 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -39,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -48,11 +54,14 @@ import androidx.fragment.app.FragmentActivity
 import com.smartattendance.app.data.local.prefs.AppSettings
 import com.smartattendance.app.data.local.prefs.SettingsDataStore
 import com.smartattendance.app.security.PinHasher
+import com.smartattendance.app.ui.components.AnimatedEntrance
 import com.smartattendance.app.ui.theme.BlueLight
 import com.smartattendance.app.ui.theme.BluePrimary
 import com.smartattendance.app.ui.theme.StatusAbsent
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun AppLockScreen(
@@ -64,7 +73,15 @@ fun AppLockScreen(
     val scope = rememberCoroutineScope()
     var pinInput by remember { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+    var isVerifying by remember { mutableStateOf(false) }
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val shakeOffset = remember { Animatable(0f) }
+
+    suspend fun triggerShake() {
+        for (offset in listOf(-18f, 18f, -12f, 12f, -6f, 6f, 0f)) {
+            shakeOffset.animateTo(offset, animationSpec = tween(42))
+        }
+    }
 
     val cooldownRemainingSec = ((settings.cooldownUntilMillis - nowMillis) / 1000L).coerceAtLeast(0L)
     val inCooldown = cooldownRemainingSec > 0L
@@ -117,10 +134,13 @@ fun AppLockScreen(
             .padding(24.dp),
         contentAlignment = Alignment.Center
     ) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp)
-        ) {
+        AnimatedEntrance(offsetY = 24f) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer { translationX = shakeOffset.value },
+                shape = RoundedCornerShape(22.dp)
+            ) {
             Column(
                 modifier = Modifier.padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -153,40 +173,61 @@ fun AppLockScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                if (inCooldown) {
-                    Text(
-                        "Too many wrong attempts. Try again in ${cooldownRemainingSec}s.",
-                        color = StatusAbsent,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                } else if (errorMsg != null) {
-                    Text(errorMsg!!, color = StatusAbsent, style = MaterialTheme.typography.bodySmall)
+                AnimatedVisibility(
+                    visible = inCooldown || errorMsg != null,
+                    enter = fadeIn(tween(150)),
+                    exit = fadeOut(tween(120))
+                ) {
+                    if (inCooldown) {
+                        Text(
+                            "Too many wrong attempts. Try again in ${cooldownRemainingSec}s.",
+                            color = StatusAbsent,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    } else if (errorMsg != null) {
+                        Text(errorMsg!!, color = StatusAbsent, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
 
                 Button(
                     onClick = {
+                        if (isVerifying) return@Button
                         if (pinInput.length < 4) {
                             errorMsg = "Enter at least 4 digits."
+                            scope.launch { triggerShake() }
                             return@Button
                         }
-                        if (PinHasher.verifyPin(pinInput, settings.pinSalt, settings.pinHash)) {
-                            scope.launch {
+                        val enteredPin = pinInput
+                        isVerifying = true
+                        scope.launch {
+                            val ok = withContext(Dispatchers.Default) {
+                                PinHasher.verifyPin(enteredPin, settings.pinSalt, settings.pinHash)
+                            }
+                            isVerifying = false
+                            if (ok) {
                                 settingsDataStore.resetPinFailures()
                                 onUnlocked()
-                            }
-                        } else {
-                            pinInput = ""
-                            scope.launch {
+                            } else {
+                                pinInput = ""
                                 settingsDataStore.recordPinFailure()
                                 errorMsg = "Incorrect PIN."
+                                triggerShake()
                             }
                         }
                     },
-                    enabled = !inCooldown,
+                    enabled = !inCooldown && !isVerifying,
                     modifier = Modifier.fillMaxWidth().height(48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = BluePrimary)
                 ) {
-                    Text("Unlock")
+                    if (isVerifying) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            color = Color.White,
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text("Unlock")
+                    }
                 }
 
                 if (canUseBiometric) {
@@ -201,6 +242,7 @@ fun AppLockScreen(
                     }
                 }
             }
+        }
         }
     }
 }

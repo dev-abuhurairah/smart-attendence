@@ -3,6 +3,12 @@ package com.smartattendance.app
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -33,14 +39,24 @@ class MainActivity : FragmentActivity() {
             var unlocked by rememberSaveable { mutableStateOf(false) }
 
             SmartAttendanceTheme(themeMode = settings.themeMode) {
-                if (settings.appLockEnabled && !unlocked && settings.pinHash.isNotEmpty()) {
-                    AppLockScreen(
-                        settings = settings,
-                        settingsDataStore = settingsDataStore,
-                        onUnlocked = { unlocked = true }
-                    )
-                } else {
-                    SmartAttendanceNavGraph()
+                val locked = settings.appLockEnabled && !unlocked && settings.pinHash.isNotEmpty()
+                AnimatedContent(
+                    targetState = locked,
+                    transitionSpec = {
+                        (fadeIn(tween(260)) + scaleIn(initialScale = 0.97f, animationSpec = tween(260)))
+                            .togetherWith(fadeOut(tween(200)))
+                    },
+                    label = "appLockTransition"
+                ) { isLocked ->
+                    if (isLocked) {
+                        AppLockScreen(
+                            settings = settings,
+                            settingsDataStore = settingsDataStore,
+                            onUnlocked = { unlocked = true }
+                        )
+                    } else {
+                        SmartAttendanceNavGraph()
+                    }
                 }
             }
         }

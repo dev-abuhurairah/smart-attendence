@@ -12,7 +12,9 @@ import com.smartattendance.app.data.local.db.dao.SubjectDao
 import com.smartattendance.app.data.local.db.entity.AttendanceRecordEntity
 import com.smartattendance.app.data.local.db.entity.StudentEntity
 import com.smartattendance.app.domain.model.AttendanceStatus
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -75,7 +77,7 @@ class SheetsRepository @Inject constructor(
     fun observeSheetRecordsSorted(sessionId: Long): Flow<List<SheetRecordTuple>> =
         attendanceDao.observeSheetRecords(sessionId).map { list ->
             list.sortedWith { a, b -> NaturalRollComparator.compare(a.rollNumber, b.rollNumber) }
-        }
+        }.flowOn(Dispatchers.Default)
 
     suspend fun updateSingleRecord(
         sessionId: Long,

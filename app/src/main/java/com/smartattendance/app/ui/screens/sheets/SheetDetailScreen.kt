@@ -1,6 +1,9 @@
 package com.smartattendance.app.ui.screens.sheets
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,20 +21,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.PersonAdd
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -46,8 +45,6 @@ import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -66,6 +63,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartattendance.app.core.DateUtils
 import com.smartattendance.app.domain.model.AttendanceStatus
+import com.smartattendance.app.ui.components.AnimatedFeedbackBanner
+import com.smartattendance.app.ui.components.AppTopBar
+import com.smartattendance.app.ui.components.CompactSearchBar
+import com.smartattendance.app.ui.components.pressScale
 import com.smartattendance.app.ui.screens.export.ExportOptionsDialog
 import com.smartattendance.app.ui.theme.BlueLight
 import com.smartattendance.app.ui.theme.BluePrimary
@@ -259,13 +260,9 @@ fun SheetDetailScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Sheet Details") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
+            AppTopBar(
+                title = "Sheet Details",
+                onBack = onBack,
                 actions = {
                     state.summary?.let { s ->
                         IconButton(onClick = {
@@ -287,12 +284,7 @@ fun SheetDetailScreen(
                             Icon(Icons.Outlined.Delete, contentDescription = "Delete", tint = Color.White)
                         }
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = BluePrimary,
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White
-                )
+                }
             )
         }
     ) { padding ->
@@ -329,7 +321,7 @@ fun SheetDetailScreen(
                         )
                         Text(
                             text = "P:${summary.presentCount} A:${summary.absentCount} L:${summary.leaveCount}",
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                             fontWeight = FontWeight.Bold,
                             color = BluePrimary
                         )
@@ -354,61 +346,50 @@ fun SheetDetailScreen(
                 }
             }
 
-            state.errorMessage?.let { msg ->
-                Surface(color = StatusAbsentBg, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
-                    Row(modifier = Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(msg, color = StatusAbsent, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { viewModel.clearFeedback() }) { Text("OK") }
-                    }
-                }
-            }
-            state.statusMessage?.let { msg ->
-                Surface(color = StatusPresentBg, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
-                    Row(modifier = Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(msg, color = StatusPresent, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { viewModel.clearFeedback() }) { Text("OK") }
-                    }
-                }
-            }
+            AnimatedFeedbackBanner(
+                message = state.errorMessage,
+                isError = true,
+                onDismiss = { viewModel.clearFeedback() },
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+            )
+            AnimatedFeedbackBanner(
+                message = state.statusMessage,
+                isError = false,
+                onDismiss = { viewModel.clearFeedback() },
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+            )
 
-            OutlinedTextField(
-                value = state.searchQuery,
-                onValueChange = viewModel::updateSearchQuery,
-                placeholder = { Text("Search student (tap P/A/L to quick-edit)", style = MaterialTheme.typography.bodySmall) },
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                trailingIcon = if (state.searchQuery.isNotEmpty()) {
-                    {
-                        IconButton(onClick = { viewModel.updateSearchQuery("") }, modifier = Modifier.size(26.dp)) {
-                            Icon(Icons.Outlined.Clear, contentDescription = "Clear", modifier = Modifier.size(16.dp))
-                        }
-                    }
-                } else null,
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodySmall,
+            CompactSearchBar(
+                query = state.searchQuery,
+                onQueryChange = viewModel::updateSearchQuery,
+                placeholder = "Search student (tap P/A/L to quick-edit)",
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
             )
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                items(state.records, key = { it.studentId }) { rec ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                items(state.records, key = { it.studentId }, contentType = { "sheet_detail_row" }) { rec ->
+                    Surface(
+                        modifier = Modifier
+                            .animateItem()
+                            .fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = rec.rollNumber,
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                                     fontWeight = FontWeight.Bold,
                                     color = BluePrimary
                                 )
@@ -456,11 +437,25 @@ private fun InlinePill(
     bg: Color,
     onClick: () -> Unit
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val fillColor by animateColorAsState(
+        targetValue = if (selected) fg else bg.copy(alpha = 0.5f),
+        animationSpec = tween(140),
+        label = "pillFill"
+    )
+    val textColor by animateColorAsState(
+        targetValue = if (selected) Color.White else fg,
+        animationSpec = tween(140),
+        label = "pillText"
+    )
     Surface(
         onClick = onClick,
-        modifier = Modifier.size(width = 34.dp, height = 30.dp),
-        shape = RoundedCornerShape(7.dp),
-        color = if (selected) fg else bg.copy(alpha = 0.5f),
+        interactionSource = interaction,
+        modifier = Modifier
+            .pressScale(interaction, 0.90f)
+            .size(width = 34.dp, height = 30.dp),
+        shape = RoundedCornerShape(8.dp),
+        color = fillColor,
         border = BorderStroke(1.dp, if (selected) fg else fg.copy(alpha = 0.35f))
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -468,7 +463,7 @@ private fun InlinePill(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
-                color = if (selected) Color.White else fg
+                color = textColor
             )
         }
     }

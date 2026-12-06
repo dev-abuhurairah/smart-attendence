@@ -20,7 +20,9 @@ import com.smartattendance.app.data.local.db.entity.ProgramEntity
 import com.smartattendance.app.data.local.db.entity.SemesterEntity
 import com.smartattendance.app.data.local.db.entity.StudentEntity
 import com.smartattendance.app.domain.model.AttendanceStatus
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -68,41 +70,43 @@ class AttendanceRepository @Inject constructor(
         subjectId: Long,
         date: String,
         lectureNumber: Int
-    ): Result<MarkingContext> = runCatching {
-        val subject = subjectDao.getById(subjectId)
-            ?: throw IllegalStateException("Subject not found.")
-        val header = subjectDao.getSessionHeader(subjectId)
-            ?: throw IllegalStateException("Subject details not found.")
-        val students = studentDao.getActiveBySemester(subject.semesterId)
-            .sortedWith { a, b -> NaturalRollComparator.compare(a.rollNumber, b.rollNumber) }
+    ): Result<MarkingContext> = withContext(Dispatchers.IO) {
+        runCatching {
+            val subject = subjectDao.getById(subjectId)
+                ?: throw IllegalStateException("Subject not found.")
+            val header = subjectDao.getSessionHeader(subjectId)
+                ?: throw IllegalStateException("Subject details not found.")
+            val students = studentDao.getActiveBySemester(subject.semesterId)
+                .sortedWith { a, b -> NaturalRollComparator.compare(a.rollNumber, b.rollNumber) }
 
-        val existingSession = attendanceDao.findSession(subjectId, date, lectureNumber)
-        if (existingSession != null) {
-            val records = attendanceDao.getRecordsForSession(existingSession.id)
-                .associate { it.studentId to it.status }
-            MarkingContext(
-                header = header.copy(teacherName = existingSession.teacherNameSnapshot),
-                students = students,
-                initialMarks = records,
-                initialTopic = existingSession.topic,
-                isEditingExisting = true,
-                loadedFromDraft = false
-            )
-        } else {
-            val draft = draftDao.findAttendanceDraft(subjectId, date, lectureNumber)
-            val draftMarks = if (draft != null) {
-                draftDao.getDraftRecords(draft.id).associate { it.studentId to it.status }
+            val existingSession = attendanceDao.findSession(subjectId, date, lectureNumber)
+            if (existingSession != null) {
+                val records = attendanceDao.getRecordsForSession(existingSession.id)
+                    .associate { it.studentId to it.status }
+                MarkingContext(
+                    header = header.copy(teacherName = existingSession.teacherNameSnapshot),
+                    students = students,
+                    initialMarks = records,
+                    initialTopic = existingSession.topic,
+                    isEditingExisting = true,
+                    loadedFromDraft = false
+                )
             } else {
-                emptyMap()
+                val draft = draftDao.findAttendanceDraft(subjectId, date, lectureNumber)
+                val draftMarks = if (draft != null) {
+                    draftDao.getDraftRecords(draft.id).associate { it.studentId to it.status }
+                } else {
+                    emptyMap()
+                }
+                MarkingContext(
+                    header = header,
+                    students = students,
+                    initialMarks = draftMarks,
+                    initialTopic = draft?.topic.orEmpty(),
+                    isEditingExisting = false,
+                    loadedFromDraft = draft != null && draftMarks.isNotEmpty()
+                )
             }
-            MarkingContext(
-                header = header,
-                students = students,
-                initialMarks = draftMarks,
-                initialTopic = draft?.topic.orEmpty(),
-                isEditingExisting = false,
-                loadedFromDraft = draft != null && draftMarks.isNotEmpty()
-            )
         }
     }
 

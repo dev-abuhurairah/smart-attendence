@@ -1,5 +1,10 @@
 package com.smartattendance.app.ui.navigation
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -68,7 +73,39 @@ fun SmartAttendanceNavGraph(
 ) {
     NavHost(
         navController = navController,
-        startDestination = Routes.HOME
+        startDestination = Routes.HOME,
+        enterTransition = {
+            fadeIn(tween(220, easing = FastOutSlowInEasing)) +
+                slideIntoContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                    animationSpec = tween(260, easing = FastOutSlowInEasing),
+                    initialOffset = { it / 6 }
+                )
+        },
+        exitTransition = {
+            fadeOut(tween(180)) +
+                slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                    animationSpec = tween(240, easing = FastOutSlowInEasing),
+                    targetOffset = { it / 8 }
+                )
+        },
+        popEnterTransition = {
+            fadeIn(tween(220, easing = FastOutSlowInEasing)) +
+                slideIntoContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                    animationSpec = tween(260, easing = FastOutSlowInEasing),
+                    initialOffset = { it / 6 }
+                )
+        },
+        popExitTransition = {
+            fadeOut(tween(180)) +
+                slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                    animationSpec = tween(240, easing = FastOutSlowInEasing),
+                    targetOffset = { it / 8 }
+                )
+        }
     ) {
         composable(Routes.HOME) {
             HomeScreen(

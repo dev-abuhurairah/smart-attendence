@@ -17,6 +17,8 @@ import com.smartattendance.app.export.ImportPreviewResult
 import com.smartattendance.app.export.StudentImporter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -51,6 +53,8 @@ class SetupWizardViewModel @Inject constructor(
     val existingTeachers: StateFlow<List<TeacherEntity>> = setupRepository.observeActiveTeachers()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private var saveDraftJob: Job? = null
+
     init {
         viewModelScope.launch {
             val saved = setupRepository.loadDraft()
@@ -61,10 +65,17 @@ class SetupWizardViewModel @Inject constructor(
     }
 
     private fun updateDraft(transform: (SetupWizardDraft) -> SetupWizardDraft) {
+        var updatedDraft: SetupWizardDraft? = null
         _uiState.update { state ->
             val updated = transform(state.draft)
-            viewModelScope.launch { setupRepository.saveDraft(updated) }
+            updatedDraft = updated
             state.copy(draft = updated, errorMessage = null)
+        }
+        val snapshot = updatedDraft ?: return
+        saveDraftJob?.cancel()
+        saveDraftJob = viewModelScope.launch(Dispatchers.IO) {
+            delay(350)
+            setupRepository.saveDraft(snapshot)
         }
     }
 

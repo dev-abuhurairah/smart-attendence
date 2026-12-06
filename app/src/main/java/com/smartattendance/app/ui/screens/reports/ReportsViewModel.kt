@@ -3,6 +3,7 @@ package com.smartattendance.app.ui.screens.reports
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.smartattendance.app.data.local.db.entity.ExportHistoryEntity
@@ -21,17 +22,20 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
+@Immutable
 data class ExportHistoryItemUi(
     val entity: ExportHistoryEntity,
     val isAccessible: Boolean
 )
 
+@Immutable
 data class ReportsUiState(
     val query: ReportQuery = ReportQuery(),
     val summary: ReportSummary? = null,
@@ -62,13 +66,9 @@ class ReportsViewModel @Inject constructor(
         val errorMessage: String? = null
     )
 
-    val uiState: StateFlow<ReportsUiState> = combine(
-        _query,
-        reportsRepo.observeReport(_query),
-        reportsRepo.observeExportHistory(),
-        _actionState
-    ) { query, summary, history, action ->
-        val historyUi = withContext(Dispatchers.IO) {
+    // Evaluate SAF URI accessibility only when the export history table itself changes
+    private val exportHistoryUiFlow = reportsRepo.observeExportHistory()
+        .map { history ->
             history.map { entity ->
                 ExportHistoryItemUi(
                     entity = entity,
@@ -76,6 +76,14 @@ class ReportsViewModel @Inject constructor(
                 )
             }
         }
+        .flowOn(Dispatchers.IO)
+
+    val uiState: StateFlow<ReportsUiState> = combine(
+        _query,
+        reportsRepo.observeReport(_query),
+        exportHistoryUiFlow,
+        _actionState
+    ) { query, summary, historyUi, action ->
         ReportsUiState(
             query = query,
             summary = summary,

@@ -1,5 +1,6 @@
 package com.smartattendance.app.ui.screens.sheets
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -9,15 +10,18 @@ import com.smartattendance.app.data.local.db.entity.StudentEntity
 import com.smartattendance.app.data.repository.SheetsRepository
 import com.smartattendance.app.domain.model.AttendanceStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+@Immutable
 data class SheetDetailUiState(
     val summary: SavedSheetSummaryTuple? = null,
     val records: List<SheetRecordTuple> = emptyList(),
@@ -78,7 +82,9 @@ class SheetDetailViewModel @Inject constructor(
             statusMessage = msg.first,
             errorMessage = msg.second
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SheetDetailUiState())
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SheetDetailUiState())
 
     fun updateSearchQuery(query: String) {
         searchQuery.value = query

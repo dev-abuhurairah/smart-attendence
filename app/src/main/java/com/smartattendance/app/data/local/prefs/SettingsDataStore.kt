@@ -13,8 +13,10 @@ import com.smartattendance.app.domain.model.LeaveRule
 import com.smartattendance.app.domain.model.ThemeMode
 import com.smartattendance.app.security.PinHasher
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -119,10 +121,12 @@ class SettingsDataStore @Inject constructor(
     }
 
     suspend fun setPin(pin: String) {
-        val salt = PinHasher.generateSalt()
-        val hash = PinHasher.hashPin(pin, salt)
+        val (saltEncoded, hash) = withContext(Dispatchers.Default) {
+            val salt = PinHasher.generateSalt()
+            PinHasher.encodeSalt(salt) to PinHasher.hashPin(pin, salt)
+        }
         context.dataStore.edit {
-            it[Keys.PIN_SALT] = PinHasher.encodeSalt(salt)
+            it[Keys.PIN_SALT] = saltEncoded
             it[Keys.PIN_HASH] = hash
             it[Keys.APP_LOCK_ENABLED] = true
             it[Keys.FAILED_PIN_ATTEMPTS] = 0

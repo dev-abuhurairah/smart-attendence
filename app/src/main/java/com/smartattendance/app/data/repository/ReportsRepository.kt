@@ -25,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
@@ -122,12 +123,12 @@ class ReportsRepository @Inject constructor(
         queryFlow
     ) { allRecords, settings, query ->
         buildReportSummary(allRecords, settings.leaveRule, settings.attendanceThreshold, query)
-    }
+    }.flowOn(Dispatchers.Default)
 
-    suspend fun loadStudentDrillDown(studentId: Long): StudentDrillDown? {
+    suspend fun loadStudentDrillDown(studentId: Long): StudentDrillDown? = withContext(Dispatchers.Default) {
         val records = attendanceDao.observeAllReportRecords().first()
         val settings = settingsDataStore.settingsFlow.first()
-        return buildStudentDrillDown(studentId, records, settings.leaveRule, settings.attendanceThreshold)
+        buildStudentDrillDown(studentId, records, settings.leaveRule, settings.attendanceThreshold)
     }
 
     fun observeExportHistory(): Flow<List<ExportHistoryEntity>> = exportHistoryDao.observeAll()
@@ -211,32 +212,37 @@ class ReportsRepository @Inject constructor(
             threshold: Int,
             query: ReportQuery
         ): ReportSummary {
-            val availablePrograms = allRecords.map { it.programName }.distinct().sorted()
-            val programFiltered = if (query.programName == null) {
-                allRecords
-            } else {
-                allRecords.filter { it.programName == query.programName }
-            }
-            val availableSemesters = programFiltered.map { semesterLabel(it) }.distinct().sorted()
-            val semFiltered = if (query.semesterLabel == null) {
-                programFiltered
-            } else {
-                programFiltered.filter { semesterLabel(it) == query.semesterLabel }
-            }
-            val availableSubjects = semFiltered.map { it.subjectName }.distinct().sorted()
+            val programsSet = LinkedHashSet<String>()
+            val semestersSet = LinkedHashSet<String>()
+            val subjectsSet = LinkedHashSet<String>()
+            val scoped = ArrayList<ReportRecordTuple>()
 
-            val scoped = allRecords.filter { rec ->
+            for (rec in allRecords) {
+                programsSet.add(rec.programName)
                 val progOk = query.programName == null || rec.programName == query.programName
-                val semOk = query.semesterLabel == null || semesterLabel(rec) == query.semesterLabel
+                if (!progOk) continue
+
+                val semLabel = semesterLabel(rec)
+                semestersSet.add(semLabel)
+                val semOk = query.semesterLabel == null || semLabel == query.semesterLabel
+                if (!semOk) continue
+
+                subjectsSet.add(rec.subjectName)
                 val subOk = query.subjectName == null || rec.subjectName == query.subjectName
+                if (!subOk) continue
+
                 val dateOk = when (query.type) {
                     ReportType.DAILY -> rec.date == query.dailyDate
                     ReportType.MONTHLY -> rec.date.startsWith(query.monthPrefix)
                     ReportType.CUSTOM_RANGE -> rec.date >= query.startDate && rec.date <= query.endDate
                     else -> true
                 }
-                progOk && semOk && subOk && dateOk
+                if (dateOk) scoped.add(rec)
             }
+
+            val availablePrograms = programsSet.sorted()
+            val availableSemesters = semestersSet.sorted()
+            val availableSubjects = subjectsSet.sorted()
 
             val rawRows: List<ReportRow> = when (query.type) {
                 ReportType.DAILY, ReportType.MONTHLY, ReportType.CUSTOM_RANGE -> {

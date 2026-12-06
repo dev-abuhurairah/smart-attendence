@@ -1,6 +1,7 @@
 package com.smartattendance.app.ui.screens.sheets
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,17 +22,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.IosShare
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -42,13 +39,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,7 +51,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,6 +60,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartattendance.app.core.DateUtils
 import com.smartattendance.app.data.local.db.dao.SavedSheetSummaryTuple
 import com.smartattendance.app.data.repository.SheetsFilter
+import com.smartattendance.app.ui.components.AppTopBar
+import com.smartattendance.app.ui.components.CompactSearchBar
+import com.smartattendance.app.ui.components.pressScale
 import com.smartattendance.app.ui.screens.export.ExportOptionsDialog
 import com.smartattendance.app.ui.theme.BlueLight
 import com.smartattendance.app.ui.theme.BluePrimary
@@ -116,13 +112,10 @@ fun AttendanceSheetsScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Sheets (${state.totalCount})") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
+            AppTopBar(
+                title = "Attendance Sheets",
+                subtitle = "${state.totalCount} saved",
+                onBack = onBack,
                 actions = {
                     if (state.filter.isActive) {
                         IconButton(onClick = { viewModel.clearFilters() }) {
@@ -132,33 +125,18 @@ fun AttendanceSheetsScreen(
                     IconButton(onClick = { showFilters = true }) {
                         Icon(Icons.Outlined.FilterList, contentDescription = "Filters", tint = Color.White)
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = BluePrimary,
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White
-                )
+                }
             )
         }
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            OutlinedTextField(
-                value = state.filter.searchQuery,
-                onValueChange = viewModel::updateSearchQuery,
-                placeholder = { Text("Search subject, teacher, topic, date", style = MaterialTheme.typography.bodySmall) },
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                trailingIcon = if (state.filter.searchQuery.isNotEmpty()) {
-                    {
-                        IconButton(onClick = { viewModel.updateSearchQuery("") }, modifier = Modifier.size(26.dp)) {
-                            Icon(Icons.Outlined.Clear, contentDescription = "Clear", modifier = Modifier.size(16.dp))
-                        }
-                    }
-                } else null,
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodySmall,
+            CompactSearchBar(
+                query = state.filter.searchQuery,
+                onQueryChange = viewModel::updateSearchQuery,
+                placeholder = "Search subject, teacher, topic, date",
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
             )
 
             when {
@@ -172,9 +150,14 @@ fun AttendanceSheetsScreen(
                         modifier = Modifier.fillMaxSize().padding(16.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                        ) {
                             Column(
-                                modifier = Modifier.padding(18.dp),
+                                modifier = Modifier.padding(20.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Text(
@@ -205,29 +188,33 @@ fun AttendanceSheetsScreen(
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
                         state.groupedSheets.forEach { (date, sheets) ->
-                            item(key = "header_$date") {
+                            item(key = "header_$date", contentType = "date_header") {
                                 Surface(
                                     color = BlueLight,
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .animateItem()
+                                        .fillMaxWidth()
+                                        .padding(top = 4.dp)
                                 ) {
                                     Text(
                                         text = DateUtils.formatDisplayDate(date),
                                         style = MaterialTheme.typography.labelLarge,
                                         color = BluePrimary,
                                         fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                     )
                                 }
                             }
-                            items(sheets, key = { it.sessionId }) { sheet ->
+                            items(sheets, key = { it.sessionId }, contentType = { "sheet_summary" }) { sheet ->
                                 SheetSummaryCard(
                                     sheet = sheet,
                                     onClick = { onOpenSheet(sheet.sessionId) },
-                                    onQuickExport = { quickExportSheet = sheet }
+                                    onQuickExport = { quickExportSheet = sheet },
+                                    modifier = Modifier.animateItem()
                                 )
                             }
                         }
@@ -242,15 +229,19 @@ fun AttendanceSheetsScreen(
 private fun SheetSummaryCard(
     sheet: SavedSheetSummaryTuple,
     onClick: () -> Unit,
-    onQuickExport: () -> Unit
+    onQuickExport: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    val interaction = remember { MutableInteractionSource() }
+    Surface(
+        onClick = onClick,
+        interactionSource = interaction,
+        modifier = modifier
+            .pressScale(interaction, 0.975f)
+            .fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
             Row(

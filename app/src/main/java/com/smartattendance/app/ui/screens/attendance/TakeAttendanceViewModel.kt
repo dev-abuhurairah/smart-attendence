@@ -1,5 +1,6 @@
 package com.smartattendance.app.ui.screens.attendance
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -26,6 +27,7 @@ enum class AttendanceFilter(val label: String) {
     UNMARKED("Left")
 }
 
+@Immutable
 data class TakeAttendanceUiState(
     val isLoading: Boolean = true,
     val header: SessionHeaderTuple? = null,
@@ -65,19 +67,23 @@ data class TakeAttendanceUiState(
             }
         }
         val q = searchQuery.trim()
-        val filtered = students.filter { st ->
-            val matchesQuery = q.isEmpty() ||
-                st.name.contains(q, ignoreCase = true) ||
-                st.rollNumber.contains(q, ignoreCase = true)
-            val status = marks[st.id]
-            val matchesStatus = when (statusFilter) {
-                AttendanceFilter.ALL -> true
-                AttendanceFilter.PRESENT -> status == AttendanceStatus.PRESENT
-                AttendanceFilter.ABSENT -> status == AttendanceStatus.ABSENT
-                AttendanceFilter.LEAVE -> status == AttendanceStatus.LEAVE
-                AttendanceFilter.UNMARKED -> status == null
+        val filtered = if (q.isEmpty() && statusFilter == AttendanceFilter.ALL) {
+            students
+        } else {
+            students.filter { st ->
+                val matchesQuery = q.isEmpty() ||
+                    st.name.contains(q, ignoreCase = true) ||
+                    st.rollNumber.contains(q, ignoreCase = true)
+                val status = marks[st.id]
+                val matchesStatus = when (statusFilter) {
+                    AttendanceFilter.ALL -> true
+                    AttendanceFilter.PRESENT -> status == AttendanceStatus.PRESENT
+                    AttendanceFilter.ABSENT -> status == AttendanceStatus.ABSENT
+                    AttendanceFilter.LEAVE -> status == AttendanceStatus.LEAVE
+                    AttendanceFilter.UNMARKED -> status == null
+                }
+                matchesQuery && matchesStatus
             }
-            matchesQuery && matchesStatus
         }
         return this.copy(
             filteredStudents = filtered,

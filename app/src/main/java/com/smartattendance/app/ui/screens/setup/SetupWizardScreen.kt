@@ -2,8 +2,15 @@ package com.smartattendance.app.ui.screens.setup
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,7 +35,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Delete
@@ -54,6 +60,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -61,8 +68,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,6 +85,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.smartattendance.app.ui.components.AnimatedFeedbackBanner
+import com.smartattendance.app.ui.components.AppTopBar
 import com.smartattendance.app.ui.theme.BlueLight
 import com.smartattendance.app.ui.theme.BluePrimary
 import com.smartattendance.app.ui.theme.StatusAbsent
@@ -219,13 +226,10 @@ fun SetupWizardScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Setup Wizard") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
+            AppTopBar(
+                title = "Setup Wizard",
+                subtitle = "Step ${state.draft.currentStep + 1} of ${stepTitles.size} • ${stepTitles[state.draft.currentStep]}",
+                onBack = onBack,
                 actions = {
                     TextButton(onClick = onOpenManageCatalog) {
                         Text("Manage", color = Color.White)
@@ -233,12 +237,7 @@ fun SetupWizardScreen(
                     IconButton(onClick = { showResetConfirm = true }) {
                         Icon(Icons.Outlined.RestartAlt, contentDescription = "Reset Draft", tint = Color.White)
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = BluePrimary,
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White
-                )
+                }
             )
         }
     ) { padding ->
@@ -248,6 +247,20 @@ fun SetupWizardScreen(
                 .padding(padding),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            val stepProgress by animateFloatAsState(
+                targetValue = (state.draft.currentStep + 1) / stepTitles.size.toFloat(),
+                animationSpec = tween(250),
+                label = "wizardProgress"
+            )
+            LinearProgressIndicator(
+                progress = { stepProgress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp),
+                color = BluePrimary,
+                trackColor = BlueLight
+            )
+
             // Stepper Bar
             Row(
                 modifier = Modifier
@@ -268,46 +281,18 @@ fun SetupWizardScreen(
             }
             HorizontalDivider()
 
-            // Feedback Banners
-            state.errorMessage?.let { msg ->
-                Surface(
-                    color = StatusAbsentBg,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Outlined.ErrorOutline, contentDescription = null, tint = StatusAbsent)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(msg, color = StatusAbsent, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { viewModel.clearMessages() }) { Text("Dismiss") }
-                    }
-                }
-            }
-
-            state.successMessage?.let { msg ->
-                Surface(
-                    color = StatusPresentBg,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = StatusPresent)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(msg, color = StatusPresent, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { viewModel.clearMessages() }) { Text("OK") }
-                    }
-                }
-            }
+            AnimatedFeedbackBanner(
+                message = state.errorMessage,
+                isError = true,
+                onDismiss = { viewModel.clearMessages() },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+            )
+            AnimatedFeedbackBanner(
+                message = state.successMessage,
+                isError = false,
+                onDismiss = { viewModel.clearMessages() },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+            )
 
             if (state.isBusy) {
                 Box(modifier = Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
@@ -315,15 +300,22 @@ fun SetupWizardScreen(
                 }
             }
 
-            // Step Content
-            Box(
+            // Step Content with Smooth Horizontal Transition
+            AnimatedContent(
+                targetState = state.draft.currentStep,
+                transitionSpec = {
+                    val forward = targetState >= initialState
+                    (slideInHorizontally(tween(220)) { if (forward) it / 5 else -it / 5 } + fadeIn(tween(220)))
+                        .togetherWith(slideOutHorizontally(tween(180)) { if (forward) -it / 6 else it / 6 } + fadeOut(tween(150)))
+                },
+                label = "wizardStep",
                 modifier = Modifier
                     .weight(1f)
                     .widthIn(max = 760.dp)
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 10.dp)
-            ) {
-                when (state.draft.currentStep) {
+            ) { step ->
+                when (step) {
                     0 -> StepProgram(
                         programName = state.draft.programName,
                         semesterNumber = state.draft.semesterNumber,
@@ -365,7 +357,7 @@ fun SetupWizardScreen(
                         onAddSubject = viewModel::addSubject,
                         onRemoveSubject = viewModel::removeSubject
                     )
-                    5 -> StepReview(
+                    else -> StepReview(
                         state = state,
                         onSaveAll = viewModel::saveAll
                     )

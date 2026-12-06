@@ -2,9 +2,15 @@ package com.smartattendance.app.ui.screens.reports
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,20 +28,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -46,15 +47,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -66,7 +64,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -81,6 +78,10 @@ import com.smartattendance.app.data.repository.ReportType
 import com.smartattendance.app.data.repository.StudentDrillDown
 import com.smartattendance.app.domain.model.AttendanceStatus
 import com.smartattendance.app.export.ExportFormat
+import com.smartattendance.app.ui.components.AnimatedFeedbackBanner
+import com.smartattendance.app.ui.components.AppTopBar
+import com.smartattendance.app.ui.components.CompactSearchBar
+import com.smartattendance.app.ui.components.pressScale
 import com.smartattendance.app.ui.theme.BlueLight
 import com.smartattendance.app.ui.theme.BluePrimary
 import com.smartattendance.app.ui.theme.StatusAbsent
@@ -180,25 +181,16 @@ fun ReportsScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Reports") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
+            AppTopBar(
+                title = "Reports & Exports",
+                onBack = onBack,
                 actions = {
                     if (selectedTab == 0 && state.summary?.rows?.any { it.isLowAttendance } == true) {
                         IconButton(onClick = { viewModel.shareLowAttendanceList(context) }) {
                             Icon(Icons.Outlined.Share, contentDescription = "Share Low % List", tint = Color.White)
                         }
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = BluePrimary,
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White
-                )
+                }
             )
         }
     ) { padding ->
@@ -208,23 +200,18 @@ fun ReportsScreen(
                 Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Exports (${state.exportHistory.size})") })
             }
 
-            state.errorMessage?.let { msg ->
-                Surface(color = StatusAbsentBg, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
-                    Row(modifier = Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(msg, color = StatusAbsent, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { viewModel.clearMessages() }) { Text("OK") }
-                    }
-                }
-            }
-
-            state.statusMessage?.let { msg ->
-                Surface(color = StatusPresentBg, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
-                    Row(modifier = Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(msg, color = StatusPresent, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { viewModel.clearMessages() }) { Text("OK") }
-                    }
-                }
-            }
+            AnimatedFeedbackBanner(
+                message = state.errorMessage,
+                isError = true,
+                onDismiss = { viewModel.clearMessages() },
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+            )
+            AnimatedFeedbackBanner(
+                message = state.statusMessage,
+                isError = false,
+                onDismiss = { viewModel.clearMessages() },
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+            )
 
             if (state.isExporting) {
                 Box(modifier = Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
@@ -232,21 +219,30 @@ fun ReportsScreen(
                 }
             }
 
-            if (selectedTab == 0) {
-                AnalyticsTab(
-                    state = state,
-                    onQueryChange = viewModel::updateQuery,
-                    onExportClick = { showExportMenu = true },
-                    onStudentClick = { studentId -> viewModel.openStudentDrillDown(studentId) }
-                )
-            } else {
-                ExportHistoryTab(
-                    items = state.exportHistory,
-                    onOpen = { viewModel.openExportedFile(context, it) },
-                    onShare = { viewModel.shareExportedFile(context, it) },
-                    onRecreate = { viewModel.recreateHistoryEntry(it) },
-                    onRemove = { pendingRemoveEntry = it }
-                )
+            AnimatedContent(
+                targetState = selectedTab,
+                transitionSpec = {
+                    fadeIn(tween(180)).togetherWith(fadeOut(tween(140)))
+                },
+                label = "reportsTab",
+                modifier = Modifier.weight(1f)
+            ) { tab ->
+                if (tab == 0) {
+                    AnalyticsTab(
+                        state = state,
+                        onQueryChange = viewModel::updateQuery,
+                        onExportClick = { showExportMenu = true },
+                        onStudentClick = { studentId -> viewModel.openStudentDrillDown(studentId) }
+                    )
+                } else {
+                    ExportHistoryTab(
+                        items = state.exportHistory,
+                        onOpen = { viewModel.openExportedFile(context, it) },
+                        onShare = { viewModel.shareExportedFile(context, it) },
+                        onRecreate = { viewModel.recreateHistoryEntry(it) },
+                        onRemove = { pendingRemoveEntry = it }
+                    )
+                }
             }
         }
     }
@@ -355,26 +351,16 @@ private fun AnalyticsTab(
             }
         }
 
-        item {
+        item(contentType = "search_row") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedTextField(
-                    value = state.query.searchQuery,
-                    onValueChange = { q -> onQueryChange { it.copy(searchQuery = q) } },
-                    placeholder = { Text("Search name, roll, subject", style = MaterialTheme.typography.bodySmall) },
-                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    trailingIcon = if (state.query.searchQuery.isNotEmpty()) {
-                        {
-                            IconButton(onClick = { onQueryChange { it.copy(searchQuery = "") } }, modifier = Modifier.size(26.dp)) {
-                                Icon(Icons.Outlined.Clear, contentDescription = "Clear", modifier = Modifier.size(16.dp))
-                            }
-                        }
-                    } else null,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodySmall,
+                CompactSearchBar(
+                    query = state.query.searchQuery,
+                    onQueryChange = { q -> onQueryChange { it.copy(searchQuery = q) } },
+                    placeholder = "Search name, roll, subject",
                     modifier = Modifier.weight(1f)
                 )
                 FilterChip(
@@ -500,8 +486,13 @@ private fun AnalyticsTab(
             }
 
             if (summary.rows.isEmpty()) {
-                item {
-                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                item(contentType = "empty_report") {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                    ) {
                         Column(modifier = Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("No Saved Attendance", style = MaterialTheme.typography.titleMedium)
                             Spacer(modifier = Modifier.height(4.dp))
@@ -514,23 +505,34 @@ private fun AnalyticsTab(
                     }
                 }
             } else {
-                items(summary.rows, key = { "${it.primaryLabel}_${it.secondaryLabel}" }) { row ->
+                items(
+                    items = summary.rows,
+                    key = { "${it.primaryLabel}_${it.secondaryLabel}_${it.studentId ?: 0L}" },
+                    contentType = { "report_row" }
+                ) { row ->
+                    val interaction = remember { MutableInteractionSource() }
                     val clickableModifier = if (row.studentId != null) {
-                        Modifier.clickable { onStudentClick(row.studentId) }
+                        Modifier
+                            .pressScale(interaction, 0.975f)
+                            .clickable(interactionSource = interaction, indication = null) { onStudentClick(row.studentId) }
                     } else {
                         Modifier
                     }
-                    Card(
+                    Surface(
                         modifier = Modifier
+                            .animateItem()
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
                             .then(clickableModifier),
-                        shape = RoundedCornerShape(10.dp),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                        border = if (row.isLowAttendance) BorderStroke(1.dp, StatusAbsent) else null
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(
+                            1.dp,
+                            if (row.isLowAttendance) StatusAbsent.copy(alpha = 0.7f)
+                            else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                        )
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
@@ -543,7 +545,7 @@ private fun AnalyticsTab(
                                 )
                                 Text(
                                     "${row.secondaryLabel} • P:${row.presentCount} A:${row.absentCount} L:${row.leaveCount}",
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -557,7 +559,7 @@ private fun AnalyticsTab(
                                 Text(
                                     text = row.percentageLabel,
                                     color = if (row.isLowAttendance) StatusAbsent else StatusPresent,
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
@@ -679,7 +681,12 @@ private fun ExportHistoryTab(
 ) {
     if (items.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+            ) {
                 Column(modifier = Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("No Exported Files Yet", style = MaterialTheme.typography.titleMedium)
                     Spacer(modifier = Modifier.height(4.dp))
@@ -699,9 +706,16 @@ private fun ExportHistoryTab(
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        items(items, key = { it.entity.id }) { item ->
+        items(items, key = { it.entity.id }, contentType = { "export_history_row" }) { item ->
             val e = item.entity
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp)) {
+            Surface(
+                modifier = Modifier
+                    .animateItem()
+                    .fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+            ) {
                 Column(modifier = Modifier.padding(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {

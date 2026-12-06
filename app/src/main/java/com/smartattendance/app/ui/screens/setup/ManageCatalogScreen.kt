@@ -2,6 +2,12 @@ package com.smartattendance.app.ui.screens.setup
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,7 +16,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,20 +25,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Archive
-import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
@@ -53,8 +53,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -78,11 +76,11 @@ import com.smartattendance.app.data.local.db.entity.SemesterEntity
 import com.smartattendance.app.data.local.db.entity.StudentEntity
 import com.smartattendance.app.data.local.db.entity.SubjectEntity
 import com.smartattendance.app.data.local.db.entity.TeacherEntity
+import com.smartattendance.app.ui.components.AnimatedFeedbackBanner
+import com.smartattendance.app.ui.components.AppTopBar
+import com.smartattendance.app.ui.components.CompactSearchBar
 import com.smartattendance.app.ui.theme.BluePrimary
 import com.smartattendance.app.ui.theme.StatusAbsent
-import com.smartattendance.app.ui.theme.StatusAbsentBg
-import com.smartattendance.app.ui.theme.StatusPresent
-import com.smartattendance.app.ui.theme.StatusPresentBg
 
 private val catalogTabs = listOf("Programs", "Semesters", "Students", "Teachers", "Subjects")
 
@@ -142,11 +140,8 @@ fun ManageCatalogScreen(
         }
     }
 
-    fun semesterLabel(sem: SemesterEntity): String {
-        val prog = state.programs.find { it.id == sem.programId }?.name ?: "Program"
-        val sec = if (sem.section.isBlank()) "" else " (${sem.section})"
-        return "$prog — Sem ${sem.semesterNumber}$sec • ${sem.session}"
-    }
+    fun semesterLabel(sem: SemesterEntity): String =
+        state.semesterFullLabels[sem.id] ?: "Sem ${sem.semesterNumber}"
 
     // Delete Confirmation Dialogs
     pendingDelete?.let { target ->
@@ -614,25 +609,16 @@ fun ManageCatalogScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Edit & Manage Data") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
+            AppTopBar(
+                title = "Edit & Manage Data",
+                onBack = onBack,
                 actions = {
                     if (selectedTab == 2) {
                         IconButton(onClick = { showBulkStudentsDialog = true }) {
                             Icon(Icons.Outlined.UploadFile, contentDescription = "Bulk Import Students", tint = Color.White)
                         }
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = BluePrimary,
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White
-                )
+                }
             )
         },
         floatingActionButton = {
@@ -683,24 +669,14 @@ fun ManageCatalogScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search ${catalogTabs[selectedTab].lowercase()}", style = MaterialTheme.typography.bodySmall) },
-                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    trailingIcon = if (searchQuery.isNotEmpty()) {
-                        {
-                            IconButton(onClick = { searchQuery = "" }, modifier = Modifier.size(26.dp)) {
-                                Icon(Icons.Outlined.Clear, contentDescription = "Clear", modifier = Modifier.size(16.dp))
-                            }
-                        }
-                    } else null,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodySmall,
+                CompactSearchBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    placeholder = "Search ${catalogTabs[selectedTab].lowercase()}",
                     modifier = Modifier.weight(1f)
                 )
                 FilterChip(
@@ -733,131 +709,140 @@ fun ManageCatalogScreen(
                 }
             }
 
-            state.errorMessage?.let { msg ->
-                Surface(color = StatusAbsentBg, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
-                    Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(msg, color = StatusAbsent, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { viewModel.clearFeedback() }) { Text("OK") }
-                    }
-                }
-            }
-
-            state.statusMessage?.let { msg ->
-                Surface(color = StatusPresentBg, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
-                    Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(msg, color = StatusPresent, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { viewModel.clearFeedback() }) { Text("OK") }
-                    }
-                }
-            }
+            AnimatedFeedbackBanner(
+                message = state.errorMessage,
+                isError = true,
+                onDismiss = { viewModel.clearFeedback() },
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+            )
+            AnimatedFeedbackBanner(
+                message = state.statusMessage,
+                isError = false,
+                onDismiss = { viewModel.clearFeedback() },
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+            )
 
             val q = searchQuery.trim()
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 76.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                when (selectedTab) {
-                    0 -> {
-                        val filtered = state.programs.filter {
-                            (showArchived || !it.isArchived) && (q.isEmpty() || it.name.contains(q, ignoreCase = true))
+            AnimatedContent(
+                targetState = selectedTab,
+                transitionSpec = {
+                    fadeIn(tween(170)).togetherWith(fadeOut(tween(130)))
+                },
+                label = "catalogTab",
+                modifier = Modifier.weight(1f)
+            ) { tab ->
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 76.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    when (tab) {
+                        0 -> {
+                            val filtered = state.programs.filter {
+                                (showArchived || !it.isArchived) && (q.isEmpty() || it.name.contains(q, ignoreCase = true))
+                            }
+                            items(filtered, key = { it.id }, contentType = { "cat_program" }) { p ->
+                                CatalogItemCard(
+                                    title = p.name,
+                                    subtitle = if (p.isArchived) "Archived" else "Active",
+                                    isArchived = p.isArchived,
+                                    onEdit = {
+                                        editingProgram = p
+                                        showProgramDialog = true
+                                    },
+                                    onToggleArchive = { viewModel.setProgramArchived(p.id, !p.isArchived) },
+                                    onDelete = { pendingDelete = PendingDelete.Program(p.id, p.name) },
+                                    modifier = Modifier.animateItem()
+                                )
+                            }
                         }
-                        items(filtered, key = { it.id }) { p ->
-                            CatalogItemCard(
-                                title = p.name,
-                                subtitle = if (p.isArchived) "Archived" else "Active",
-                                isArchived = p.isArchived,
-                                onEdit = {
-                                    editingProgram = p
-                                    showProgramDialog = true
-                                },
-                                onToggleArchive = { viewModel.setProgramArchived(p.id, !p.isArchived) },
-                                onDelete = { pendingDelete = PendingDelete.Program(p.id, p.name) }
-                            )
+                        1 -> {
+                            val filtered = state.semesters.filter { sem ->
+                                val label = semesterLabel(sem)
+                                (showArchived || !sem.isArchived) && (q.isEmpty() || label.contains(q, ignoreCase = true))
+                            }
+                            items(filtered, key = { it.id }, contentType = { "cat_semester" }) { sem ->
+                                val label = semesterLabel(sem)
+                                CatalogItemCard(
+                                    title = label,
+                                    subtitle = if (sem.isArchived) "Archived" else "Active",
+                                    isArchived = sem.isArchived,
+                                    onEdit = {
+                                        editingSemester = sem
+                                        showSemesterDialog = true
+                                    },
+                                    onToggleArchive = { viewModel.setSemesterArchived(sem.id, !sem.isArchived) },
+                                    onDelete = { pendingDelete = PendingDelete.Semester(sem.id, label) },
+                                    modifier = Modifier.animateItem()
+                                )
+                            }
                         }
-                    }
-                    1 -> {
-                        val filtered = state.semesters.filter { sem ->
-                            val label = semesterLabel(sem)
-                            (showArchived || !sem.isArchived) && (q.isEmpty() || label.contains(q, ignoreCase = true))
+                        2 -> {
+                            val filtered = state.students.filter { st ->
+                                (showArchived || !st.isArchived) &&
+                                    (filterSemesterId == 0L || st.semesterId == filterSemesterId) &&
+                                    (q.isEmpty() || st.rollNumber.contains(q, ignoreCase = true) || st.name.contains(q, ignoreCase = true))
+                            }
+                            items(filtered, key = { it.id }, contentType = { "cat_student" }) { st ->
+                                val semLbl = state.semesterShortLabels[st.semesterId] ?: ""
+                                CatalogItemCard(
+                                    title = "${st.rollNumber} — ${st.name}",
+                                    subtitle = listOfNotNull(semLbl.ifBlank { null }, if (st.isArchived) "Archived" else "Active").joinToString(" • "),
+                                    isArchived = st.isArchived,
+                                    onEdit = {
+                                        editingStudent = st
+                                        showStudentDialog = true
+                                    },
+                                    onToggleArchive = { viewModel.setStudentArchived(st.id, !st.isArchived) },
+                                    onDelete = { pendingDelete = PendingDelete.Student(st.id, "${st.rollNumber} ${st.name}") },
+                                    modifier = Modifier.animateItem()
+                                )
+                            }
                         }
-                        items(filtered, key = { it.id }) { sem ->
-                            val label = semesterLabel(sem)
-                            CatalogItemCard(
-                                title = label,
-                                subtitle = if (sem.isArchived) "Archived" else "Active",
-                                isArchived = sem.isArchived,
-                                onEdit = {
-                                    editingSemester = sem
-                                    showSemesterDialog = true
-                                },
-                                onToggleArchive = { viewModel.setSemesterArchived(sem.id, !sem.isArchived) },
-                                onDelete = { pendingDelete = PendingDelete.Semester(sem.id, label) }
-                            )
+                        3 -> {
+                            val filtered = state.teachers.filter { t ->
+                                (showArchived || !t.isArchived) &&
+                                    (q.isEmpty() || t.name.contains(q, ignoreCase = true) || (t.phone?.contains(q, ignoreCase = true) == true))
+                            }
+                            items(filtered, key = { it.id }, contentType = { "cat_teacher" }) { t ->
+                                val contact = listOfNotNull(t.phone, t.email).joinToString(" • ").ifEmpty { "No contact info" }
+                                CatalogItemCard(
+                                    title = t.name,
+                                    subtitle = if (t.isArchived) "Archived • $contact" else contact,
+                                    isArchived = t.isArchived,
+                                    onEdit = {
+                                        editingTeacher = t
+                                        showTeacherDialog = true
+                                    },
+                                    onToggleArchive = { viewModel.setTeacherArchived(t.id, !t.isArchived) },
+                                    onDelete = { pendingDelete = PendingDelete.Teacher(t.id, t.name) },
+                                    modifier = Modifier.animateItem()
+                                )
+                            }
                         }
-                    }
-                    2 -> {
-                        val filtered = state.students.filter { st ->
-                            (showArchived || !st.isArchived) &&
-                                (filterSemesterId == 0L || st.semesterId == filterSemesterId) &&
-                                (q.isEmpty() || st.rollNumber.contains(q, ignoreCase = true) || st.name.contains(q, ignoreCase = true))
-                        }
-                        items(filtered, key = { it.id }) { st ->
-                            val semLbl = state.semesters.find { it.id == st.semesterId }?.let { "Sem ${it.semesterNumber}" } ?: ""
-                            CatalogItemCard(
-                                title = "${st.rollNumber} — ${st.name}",
-                                subtitle = listOfNotNull(semLbl.ifBlank { null }, if (st.isArchived) "Archived" else "Active").joinToString(" • "),
-                                isArchived = st.isArchived,
-                                onEdit = {
-                                    editingStudent = st
-                                    showStudentDialog = true
-                                },
-                                onToggleArchive = { viewModel.setStudentArchived(st.id, !st.isArchived) },
-                                onDelete = { pendingDelete = PendingDelete.Student(st.id, "${st.rollNumber} ${st.name}") }
-                            )
-                        }
-                    }
-                    3 -> {
-                        val filtered = state.teachers.filter { t ->
-                            (showArchived || !t.isArchived) &&
-                                (q.isEmpty() || t.name.contains(q, ignoreCase = true) || (t.phone?.contains(q, ignoreCase = true) == true))
-                        }
-                        items(filtered, key = { it.id }) { t ->
-                            val contact = listOfNotNull(t.phone, t.email).joinToString(" • ").ifEmpty { "No contact info" }
-                            CatalogItemCard(
-                                title = t.name,
-                                subtitle = if (t.isArchived) "Archived • $contact" else contact,
-                                isArchived = t.isArchived,
-                                onEdit = {
-                                    editingTeacher = t
-                                    showTeacherDialog = true
-                                },
-                                onToggleArchive = { viewModel.setTeacherArchived(t.id, !t.isArchived) },
-                                onDelete = { pendingDelete = PendingDelete.Teacher(t.id, t.name) }
-                            )
-                        }
-                    }
-                    4 -> {
-                        val filtered = state.subjects.filter { sub ->
-                            (showArchived || !sub.isArchived) &&
-                                (filterSemesterId == 0L || sub.semesterId == filterSemesterId) &&
-                                (q.isEmpty() || sub.name.contains(q, ignoreCase = true) || (sub.code?.contains(q, ignoreCase = true) == true))
-                        }
-                        items(filtered, key = { it.id }) { sub ->
-                            val tName = state.teachers.find { it.id == sub.teacherId }?.name ?: "Unknown"
-                            val semLbl = state.semesters.find { it.id == sub.semesterId }?.let { "Sem ${it.semesterNumber}" } ?: ""
-                            val title = if (sub.code.isNullOrBlank()) sub.name else "${sub.code} — ${sub.name}"
-                            CatalogItemCard(
-                                title = title,
-                                subtitle = "$semLbl • $tName" + if (sub.isArchived) " (Archived)" else "",
-                                isArchived = sub.isArchived,
-                                onEdit = {
-                                    editingSubject = sub
-                                    showSubjectDialog = true
-                                },
-                                onToggleArchive = { viewModel.setSubjectArchived(sub.id, !sub.isArchived) },
-                                onDelete = { pendingDelete = PendingDelete.Subject(sub.id, title) }
-                            )
+                        4 -> {
+                            val filtered = state.subjects.filter { sub ->
+                                (showArchived || !sub.isArchived) &&
+                                    (filterSemesterId == 0L || sub.semesterId == filterSemesterId) &&
+                                    (q.isEmpty() || sub.name.contains(q, ignoreCase = true) || (sub.code?.contains(q, ignoreCase = true) == true))
+                            }
+                            items(filtered, key = { it.id }, contentType = { "cat_subject" }) { sub ->
+                                val tName = state.teacherNames[sub.teacherId] ?: "Unknown"
+                                val semLbl = state.semesterShortLabels[sub.semesterId] ?: ""
+                                val title = if (sub.code.isNullOrBlank()) sub.name else "${sub.code} — ${sub.name}"
+                                CatalogItemCard(
+                                    title = title,
+                                    subtitle = "$semLbl • $tName" + if (sub.isArchived) " (Archived)" else "",
+                                    isArchived = sub.isArchived,
+                                    onEdit = {
+                                        editingSubject = sub
+                                        showSubjectDialog = true
+                                    },
+                                    onToggleArchive = { viewModel.setSubjectArchived(sub.id, !sub.isArchived) },
+                                    onDelete = { pendingDelete = PendingDelete.Subject(sub.id, title) },
+                                    modifier = Modifier.animateItem()
+                                )
+                            }
                         }
                     }
                 }
@@ -873,12 +858,14 @@ private fun CatalogItemCard(
     isArchived: Boolean,
     onEdit: (() -> Unit)?,
     onToggleArchive: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),

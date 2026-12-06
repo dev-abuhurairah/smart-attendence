@@ -1,6 +1,15 @@
 package com.smartattendance.app.ui.screens.attendance
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,22 +27,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Undo
-import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -41,8 +45,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,7 +60,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartattendance.app.core.DateUtils
+import com.smartattendance.app.data.local.db.entity.StudentEntity
 import com.smartattendance.app.domain.model.AttendanceStatus
+import com.smartattendance.app.ui.components.AnimatedCounter
+import com.smartattendance.app.ui.components.AnimatedFeedbackBanner
+import com.smartattendance.app.ui.components.AppTopBar
+import com.smartattendance.app.ui.components.CompactSearchBar
+import com.smartattendance.app.ui.components.pressScale
 import com.smartattendance.app.ui.screens.export.ExportOptionsDialog
 import com.smartattendance.app.ui.theme.BlueLight
 import com.smartattendance.app.ui.theme.BluePrimary
@@ -69,7 +77,6 @@ import com.smartattendance.app.ui.theme.StatusLeaveBg
 import com.smartattendance.app.ui.theme.StatusPresent
 import com.smartattendance.app.ui.theme.StatusPresentBg
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TakeAttendanceScreen(
     onBack: () -> Unit,
@@ -149,21 +156,20 @@ fun TakeAttendanceScreen(
         }
     }
 
+    val headerSubtitle = remember(state.header, state.date, state.lectureNumber, state.loadedFromDraft) {
+        state.header?.let { h ->
+            val sec = if (h.section.isBlank()) "" else " (${h.section})"
+            "${h.subjectName} • ${h.programName} Sem ${h.semesterNumber}$sec • L#${state.lectureNumber}" +
+                (if (state.loadedFromDraft) " • Draft" else "")
+        }
+    }
+
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        if (state.isEditingExisting) "Edit Attendance" else "Take Attendance",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
+            AppTopBar(
+                title = if (state.isEditingExisting) "Edit Attendance" else "Take Attendance",
+                subtitle = headerSubtitle,
+                onBack = onBack,
                 actions = {
                     IconButton(onClick = { showTopicInput = !showTopicInput }) {
                         Icon(Icons.Outlined.EditNote, contentDescription = "Lecture Topic", tint = Color.White)
@@ -178,12 +184,7 @@ fun TakeAttendanceScreen(
                             tint = if (state.canUndo) Color.White else Color.White.copy(alpha = 0.4f)
                         )
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = BluePrimary,
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White
-                )
+                }
             )
         }
     ) { padding ->
@@ -199,40 +200,53 @@ fun TakeAttendanceScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            // Compact Session Header
+            // Smooth Marking Progress Bar
+            val progressTarget = if (state.totalCount > 0) {
+                (state.totalCount - state.unmarkedCount).toFloat() / state.totalCount.toFloat()
+            } else 0f
+            val animatedProgress by animateFloatAsState(
+                targetValue = progressTarget,
+                animationSpec = tween(220),
+                label = "markingProgress"
+            )
+            LinearProgressIndicator(
+                progress = { animatedProgress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp),
+                color = StatusPresent,
+                trackColor = BlueLight
+            )
+
+            // Compact Metadata Strip
             state.header?.let { h ->
-                Surface(color = BlueLight, modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
-                        val sec = if (h.section.isBlank()) "" else " (${h.section})"
-                        Text(
-                            text = "${h.subjectName} • ${h.programName} Sem ${h.semesterNumber}$sec",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = BluePrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "${h.teacherName} • ${DateUtils.formatDisplayDate(state.date)} • L#${state.lectureNumber}" +
-                                (if (state.loadedFromDraft) " (Draft)" else "") +
-                                (if (state.topic.isNotBlank() && !showTopicInput) " • ${state.topic}" else ""),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                Surface(color = BlueLight.copy(alpha = 0.65f), modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "${h.teacherName} • ${DateUtils.formatDisplayDate(state.date)}" +
+                            (if (state.topic.isNotBlank() && !showTopicInput) " • Topic: ${state.topic}" else ""),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = BluePrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                    )
                 }
             }
 
-            if (showTopicInput) {
+            AnimatedVisibility(
+                visible = showTopicInput,
+                enter = expandVertically(tween(200)) + fadeIn(tween(200)),
+                exit = shrinkVertically(tween(180)) + fadeOut(tween(150))
+            ) {
                 OutlinedTextField(
                     value = state.topic,
                     onValueChange = viewModel::updateTopic,
                     label = { Text("Lecture Topic / Notes (optional)") },
                     singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
                 )
             }
 
@@ -240,7 +254,7 @@ fun TakeAttendanceScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 CountFilterChip(
@@ -285,41 +299,27 @@ fun TakeAttendanceScreen(
                 )
             }
 
-            // Compact Search + Bulk Actions + Save
-            Row(
+            // Sleek Search & Bulk Action Row
+            CompactSearchBar(
+                query = state.searchQuery,
+                onQueryChange = viewModel::updateSearchQuery,
+                placeholder = "Search roll number or student name",
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                OutlinedTextField(
-                    value = state.searchQuery,
-                    onValueChange = viewModel::updateSearchQuery,
-                    placeholder = { Text("Search roll / name", style = MaterialTheme.typography.bodySmall) },
-                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    trailingIcon = if (state.searchQuery.isNotEmpty()) {
-                        {
-                            IconButton(onClick = { viewModel.updateSearchQuery("") }, modifier = Modifier.size(28.dp)) {
-                                Icon(Icons.Outlined.Clear, contentDescription = "Clear", modifier = Modifier.size(16.dp))
-                            }
-                        }
-                    } else null,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+                    .padding(horizontal = 12.dp)
+            )
 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 OutlinedButton(
                     onClick = { viewModel.markAllPresent() },
                     modifier = Modifier.height(36.dp),
+                    shape = RoundedCornerShape(10.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp)
                 ) {
                     Icon(Icons.Outlined.DoneAll, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -329,6 +329,7 @@ fun TakeAttendanceScreen(
                 OutlinedButton(
                     onClick = { viewModel.markAllAbsent() },
                     modifier = Modifier.height(36.dp),
+                    shape = RoundedCornerShape(10.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp)
                 ) {
                     Text("All A", style = MaterialTheme.typography.labelMedium, color = StatusAbsent)
@@ -336,107 +337,137 @@ fun TakeAttendanceScreen(
                 OutlinedButton(
                     onClick = { viewModel.clearAllMarks() },
                     modifier = Modifier.height(36.dp),
+                    shape = RoundedCornerShape(10.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp)
                 ) {
                     Icon(Icons.Outlined.Close, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(modifier = Modifier.width(2.dp))
                     Text("Clear", style = MaterialTheme.typography.labelMedium)
                 }
+                val saveInteraction = remember { MutableInteractionSource() }
                 Button(
                     onClick = { viewModel.requestSave() },
+                    interactionSource = saveInteraction,
                     modifier = Modifier
+                        .pressScale(saveInteraction, 0.97f)
                         .weight(1f)
                         .height(36.dp),
+                    shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = BluePrimary),
                     contentPadding = PaddingValues(horizontal = 10.dp)
                 ) {
-                    Text("Save (${state.totalCount - state.unmarkedCount}/${state.totalCount})", style = MaterialTheme.typography.labelMedium)
-                }
-            }
-
-            state.errorMessage?.let { msg ->
-                Surface(
-                    color = StatusAbsentBg,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 2.dp),
-                    shape = RoundedCornerShape(8.dp)
-                ) {
                     Text(
-                        text = msg,
-                        color = StatusAbsent,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        text = "Save (${state.totalCount - state.unmarkedCount}/${state.totalCount})",
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                        maxLines = 1
                     )
                 }
             }
 
-            // Compact Dense Student List
+            AnimatedFeedbackBanner(
+                message = state.errorMessage,
+                isError = true,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
+            )
+
+            // Smooth Flat-Bordered Student List (zero elevation jank)
             LazyColumn(
                 state = listState,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                items(state.filteredStudents, key = { it.id }) { student ->
+                items(
+                    items = state.filteredStudents,
+                    key = { it.id },
+                    contentType = { "student_mark_row" }
+                ) { student ->
                     val status = state.marks[student.id]
                     val showUnmarkedHighlight = state.highlightUnmarked && status == null
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp),
-                        border = if (showUnmarkedHighlight) BorderStroke(1.3.dp, StatusAbsent) else null,
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = student.rollNumber,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = BluePrimary,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = student.name,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                StatusToggleButton(
-                                    label = "P",
-                                    selected = status == AttendanceStatus.PRESENT,
-                                    activeColor = StatusPresent,
-                                    activeBg = StatusPresentBg,
-                                    onClick = { viewModel.markStudent(student.id, AttendanceStatus.PRESENT) }
-                                )
-                                StatusToggleButton(
-                                    label = "A",
-                                    selected = status == AttendanceStatus.ABSENT,
-                                    activeColor = StatusAbsent,
-                                    activeBg = StatusAbsentBg,
-                                    onClick = { viewModel.markStudent(student.id, AttendanceStatus.ABSENT) }
-                                )
-                                StatusToggleButton(
-                                    label = "L",
-                                    selected = status == AttendanceStatus.LEAVE,
-                                    activeColor = StatusLeave,
-                                    activeBg = StatusLeaveBg,
-                                    onClick = { viewModel.markStudent(student.id, AttendanceStatus.LEAVE) }
-                                )
-                            }
-                        }
-                    }
+                    StudentMarkingRow(
+                        student = student,
+                        status = status,
+                        showUnmarkedHighlight = showUnmarkedHighlight,
+                        onMark = { newStatus -> viewModel.markStudent(student.id, newStatus) },
+                        modifier = Modifier.animateItem()
+                    )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudentMarkingRow(
+    student: StudentEntity,
+    status: AttendanceStatus?,
+    showUnmarkedHighlight: Boolean,
+    onMark: (AttendanceStatus) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val borderColor by animateColorAsState(
+        targetValue = when {
+            showUnmarkedHighlight -> StatusAbsent
+            status == AttendanceStatus.PRESENT -> StatusPresent.copy(alpha = 0.28f)
+            status == AttendanceStatus.ABSENT -> StatusAbsent.copy(alpha = 0.28f)
+            status == AttendanceStatus.LEAVE -> StatusLeave.copy(alpha = 0.28f)
+            else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+        },
+        animationSpec = tween(160),
+        label = "rowBorder"
+    )
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(if (showUnmarkedHighlight) 1.4.dp else 1.dp, borderColor)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = student.rollNumber,
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    color = BluePrimary,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = student.name,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                StatusToggleButton(
+                    label = "P",
+                    selected = status == AttendanceStatus.PRESENT,
+                    activeColor = StatusPresent,
+                    activeBg = StatusPresentBg,
+                    onClick = { onMark(AttendanceStatus.PRESENT) }
+                )
+                StatusToggleButton(
+                    label = "A",
+                    selected = status == AttendanceStatus.ABSENT,
+                    activeColor = StatusAbsent,
+                    activeBg = StatusAbsentBg,
+                    onClick = { onMark(AttendanceStatus.ABSENT) }
+                )
+                StatusToggleButton(
+                    label = "L",
+                    selected = status == AttendanceStatus.LEAVE,
+                    activeColor = StatusLeave,
+                    activeBg = StatusLeaveBg,
+                    onClick = { onMark(AttendanceStatus.LEAVE) }
+                )
             }
         }
     }
@@ -451,22 +482,32 @@ private fun CountFilterChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) color.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface,
+        animationSpec = tween(160),
+        label = "chipBg"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) color else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+        animationSpec = tween(160),
+        label = "chipBorder"
+    )
+
     Surface(
         onClick = onClick,
         modifier = modifier,
-        shape = RoundedCornerShape(8.dp),
-        color = if (selected) color.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-        border = if (selected) BorderStroke(1.2.dp, color) else null
+        shape = RoundedCornerShape(10.dp),
+        color = bgColor,
+        border = BorderStroke(if (selected) 1.3.dp else 1.dp, borderColor)
     ) {
         Column(
-            modifier = Modifier.padding(vertical = 4.dp),
+            modifier = Modifier.padding(vertical = 5.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                text = count.toString(),
+            AnimatedCounter(
+                count = count,
                 style = MaterialTheme.typography.labelLarge,
-                color = color,
-                fontWeight = FontWeight.Bold
+                color = color
             )
             Text(
                 text = label,
@@ -485,19 +526,39 @@ private fun StatusToggleButton(
     activeBg: Color,
     onClick: () -> Unit
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val bg by animateColorAsState(
+        targetValue = if (selected) activeColor else activeBg.copy(alpha = 0.55f),
+        animationSpec = tween(140),
+        label = "toggleBg"
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) Color.White else activeColor,
+        animationSpec = tween(140),
+        label = "toggleFg"
+    )
+    val border by animateColorAsState(
+        targetValue = if (selected) activeColor else activeColor.copy(alpha = 0.3f),
+        animationSpec = tween(140),
+        label = "toggleBorder"
+    )
+
     Surface(
         onClick = onClick,
-        modifier = Modifier.size(width = 38.dp, height = 34.dp),
-        shape = RoundedCornerShape(8.dp),
-        color = if (selected) activeColor else activeBg.copy(alpha = 0.5f),
-        border = BorderStroke(1.dp, if (selected) activeColor else activeColor.copy(alpha = 0.35f))
+        interactionSource = interaction,
+        modifier = Modifier
+            .pressScale(interaction, 0.90f)
+            .size(width = 38.dp, height = 34.dp),
+        shape = RoundedCornerShape(9.dp),
+        color = bg,
+        border = BorderStroke(1.dp, border)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
-                color = if (selected) Color.White else activeColor
+                color = fg
             )
         }
     }

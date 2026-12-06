@@ -2,6 +2,7 @@ package com.smartattendance.app.ui.screens.setup
 
 import android.content.Context
 import android.net.Uri
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.smartattendance.app.core.NaturalRollComparator
@@ -21,18 +22,23 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
+@Immutable
 data class ManageCatalogUiState(
     val programs: List<ProgramEntity> = emptyList(),
     val semesters: List<SemesterEntity> = emptyList(),
     val students: List<StudentEntity> = emptyList(),
     val teachers: List<TeacherEntity> = emptyList(),
     val subjects: List<SubjectEntity> = emptyList(),
+    val semesterFullLabels: Map<Long, String> = emptyMap(),
+    val semesterShortLabels: Map<Long, String> = emptyMap(),
+    val teacherNames: Map<Long, String> = emptyMap(),
     val statusMessage: String? = null,
     val errorMessage: String? = null
 )
@@ -67,16 +73,32 @@ class ManageCatalogViewModel @Inject constructor(
         @Suppress("UNCHECKED_CAST")
         val msg = arr[5] as Pair<String?, String?>
 
+        val progMap = programs.associateBy({ it.id }, { it.name })
+        val semFullLabels = semesters.associate { sem ->
+            val prog = progMap[sem.programId] ?: "Program"
+            val sec = if (sem.section.isBlank()) "" else " (${sem.section})"
+            sem.id to "$prog — Sem ${sem.semesterNumber}$sec • ${sem.session}"
+        }
+        val semShortLabels = semesters.associate { sem ->
+            sem.id to "Sem ${sem.semesterNumber}"
+        }
+        val teacherMap = teachers.associateBy({ it.id }, { it.name })
+
         ManageCatalogUiState(
             programs = programs,
             semesters = semesters,
             students = students,
             teachers = teachers,
             subjects = subjects,
+            semesterFullLabels = semFullLabels,
+            semesterShortLabels = semShortLabels,
+            teacherNames = teacherMap,
             statusMessage = msg.first,
             errorMessage = msg.second
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ManageCatalogUiState())
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ManageCatalogUiState())
 
     fun clearFeedback() {
         feedback.update { null to null }

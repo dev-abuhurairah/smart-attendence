@@ -3,8 +3,10 @@ package com.smartattendance.app.core
 /**
  * Normalizes a program name by trimming, collapsing internal whitespace, and lowercasing.
  */
+private val MULTI_SPACE_REGEX = Regex("\\s+")
+
 fun normalizeProgramName(name: String): String =
-    name.trim().replace(Regex("\\s+"), " ").lowercase()
+    name.trim().replace(MULTI_SPACE_REGEX, " ").lowercase()
 
 /**
  * Normalizes a roll number for case-insensitive uniqueness checks while preserving display text.
@@ -13,31 +15,89 @@ fun normalizeRollNumber(roll: String): String =
     roll.trim().lowercase()
 
 /**
- * Natural alphanumeric comparator so "2" < "10" and "CS-02" < "CS-10".
+ * Zero-allocation natural alphanumeric comparator so "2" < "10" and "CS-02" < "CS-10".
  */
 object NaturalRollComparator : Comparator<String> {
-    private val chunkRegex = Regex("(\\d+|\\D+)")
 
     override fun compare(a: String, b: String): Int {
-        val chunksA = chunkRegex.findAll(a.trim()).map { it.value }.toList()
-        val chunksB = chunkRegex.findAll(b.trim()).map { it.value }.toList()
-        val limit = minOf(chunksA.size, chunksB.size)
+        var ia = 0
+        var endA = a.length
+        while (ia < endA && a[ia].isWhitespace()) ia++
+        while (endA > ia && a[endA - 1].isWhitespace()) endA--
 
-        for (i in 0 until limit) {
-            val partA = chunksA[i]
-            val partB = chunksB[i]
-            val numA = partA.toBigIntegerOrNull()
-            val numB = partB.toBigIntegerOrNull()
+        var ib = 0
+        var endB = b.length
+        while (ib < endB && b[ib].isWhitespace()) ib++
+        while (endB > ib && b[endB - 1].isWhitespace()) endB--
 
-            val cmp = if (numA != null && numB != null) {
-                val numCmp = numA.compareTo(numB)
-                if (numCmp != 0) numCmp else partA.length.compareTo(partB.length)
+        while (ia < endA && ib < endB) {
+            val isDigitA = isAsciiDigit(a[ia])
+            val isDigitB = isAsciiDigit(b[ib])
+
+            var nextIa = ia + 1
+            while (nextIa < endA && isAsciiDigit(a[nextIa]) == isDigitA) nextIa++
+
+            var nextIb = ib + 1
+            while (nextIb < endB && isAsciiDigit(b[nextIb]) == isDigitB) nextIb++
+
+            val cmp = if (isDigitA && isDigitB) {
+                compareDigitChunks(a, ia, nextIa, b, ib, nextIb)
             } else {
-                partA.compareTo(partB, ignoreCase = true)
+                compareTextChunksIgnoreCase(a, ia, nextIa, b, ib, nextIb)
             }
             if (cmp != 0) return cmp
+
+            ia = nextIa
+            ib = nextIb
         }
-        val sizeCmp = chunksA.size.compareTo(chunksB.size)
-        return if (sizeCmp != 0) sizeCmp else a.compareTo(b, ignoreCase = true)
+
+        if (ia < endA) return 1
+        if (ib < endB) return -1
+        return a.compareTo(b, ignoreCase = true)
+    }
+
+    private fun isAsciiDigit(c: Char): Boolean = c in '0'..'9'
+
+    private fun compareDigitChunks(
+        a: String, startA: Int, endA: Int,
+        b: String, startB: Int, endB: Int
+    ): Int {
+        var nzA = startA
+        while (nzA < endA && a[nzA] == '0') nzA++
+        var nzB = startB
+        while (nzB < endB && b[nzB] == '0') nzB++
+
+        val sigLenA = endA - nzA
+        val sigLenB = endB - nzB
+        if (sigLenA != sigLenB) return sigLenA.compareTo(sigLenB)
+
+        for (k in 0 until sigLenA) {
+            val diff = a[nzA + k].code - b[nzB + k].code
+            if (diff != 0) return diff
+        }
+        return (endA - startA).compareTo(endB - startB)
+    }
+
+    private fun compareTextChunksIgnoreCase(
+        a: String, startA: Int, endA: Int,
+        b: String, startB: Int, endB: Int
+    ): Int {
+        val lenA = endA - startA
+        val lenB = endB - startB
+        val minLen = minOf(lenA, lenB)
+        for (k in 0 until minLen) {
+            val ca = a[startA + k]
+            val cb = b[startB + k]
+            if (ca != cb) {
+                val ua = ca.uppercaseChar()
+                val ub = cb.uppercaseChar()
+                if (ua != ub) {
+                    val la = ua.lowercaseChar()
+                    val lb = ub.lowercaseChar()
+                    if (la != lb) return la.code - lb.code
+                }
+            }
+        }
+        return lenA.compareTo(lenB)
     }
 }
